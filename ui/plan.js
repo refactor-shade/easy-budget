@@ -422,9 +422,12 @@
     // Счета, у которых есть «источник» в приложении: наличка (сумма карманов) и долг (баланс «Общих» на конец недели).
     // Если остаток вписан кнопкой из источника, он следует за источником: поправила «Общие» — в сверке новая цифра (23 ноя)
     var weekFresh = wk.to >= E.addDays(E.todayISO(), -8); // наличка — сумма карманов сейчас, не на дату: следим только за свежей неделей
+    // долг: у свежей недели — на сегодня, как в «Общих» (банк ты тоже вписываешь на сегодня); у старой — на конец той недели (7 дек)
+    var debtTo = weekFresh ? E.todayISO() : wk.to;
+    var debtOn = debtTo === E.todayISO() ? "" : " на " + dayGen(debtTo);
     function srcOf(a) {
       if (a.kind !== "cash_flow" || E.accCur(a) !== "EUR" || !E.accountActive(a, wk) || RO()) return null;
-      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(wk.to); return { kind: "debt", cents: dd ? dd.cents : 0, label: "из «Общих»" }; }
+      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, label: "из «Общих»" + debtOn }; }
       if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), label: "в «Наличке»" };
       return null;
     }
@@ -478,7 +481,7 @@
     if (step === 1) {
       var accRow = function (a) {
         var active = E.accountActive(a, wk), e = rec[a.id], lk = lastKnown(a.id);
-        var debt = a.kind === "cash_flow" && /долг/i.test(a.name) && E.accCur(a) === "EUR" && active && !RO() ? sharedDebt(wk.to) : null;
+        var debt = a.kind === "cash_flow" && /долг/i.test(a.name) && E.accCur(a) === "EUR" && active && !RO() ? sharedDebt(debtTo) : null;
         var isCash = /налич/i.test(a.name) && Cash.cashEurTotal() !== null && !/₽|руб/i.test(a.name) && E.accCur(a) === "EUR";
         var acur = E.accCur(a) === "RUB" ? "₽" : E.accCur(a) === "USD" ? "$" : "";
         var from = a.countsFrom ? "считается с " + (E.MONTHS_GEN[Number(a.countsFrom.slice(5, 7)) - 1] || a.countsFrom) : "";
@@ -498,8 +501,9 @@
             v: synced ? centsStr(src.cents) : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
             was: wasBtn,
             cash: isCash ? tpl("{sep}<button type='button' class='linkish' data-cashfill='{id}'>в «Наличке» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, sum: E.fmt(Cash.cashEurTotal(), { dec: 0 }) }) :
-              debt ? tpl("{sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>из «Общих» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, v: String(debt.cents / 100).replace(".", ","),
-                sum: E.fmt(debt.cents, { dec: 0, plus: true }), al: "Вписать долг из «Общих» на " + dayGen(wk.to) + ": " + debt.who + (debt.miss.length ? ", без " + debt.miss.join(", ") + " — нет курса" : "") }) : "" });
+              debt ? tpl("{sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>из «Общих»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: String(debt.cents / 100).replace(".", ","), on: debtOn,
+                miss: debt.miss.length ? " · без " + debt.miss.join(", ") + " — нет курса" : "",
+                sum: E.fmt(debt.cents, { dec: 0, plus: true }), al: "Вписать долг из «Общих» на " + (debtOn ? dayGen(debtTo) : "сегодня") + ": " + debt.who + (debt.miss.length ? ", без " + debt.miss.join(", ") + " — нет курса" : "") }) : "" });
       };
       html += "<p class='small muted rc-hint'>Впиши остатки на счетах. Можно формулой: 2000+200</p>";
       if (!weekDone(y, w)) html += "<div class='hint' style='margin:0 0 12px'>Неделя ещё идёт — траты могут прийти до её конца." +
@@ -519,7 +523,8 @@
     }
 
     // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — предлагаем обновить (23 ноя)
-    var drift = hasRec ? accs.map(function (a) { var e = rec[a.id], src = e && e.src ? srcOf(a) : null; return src && src.kind === e.src && src.cents !== e.cents ? { a: a, was: e.cents, now: src.cents, label: src.label } : null; }).filter(Boolean) : [];
+    // долг «на сегодня» растёт с каждой новой общей тратой — после «Завершить» не дёргаем, только пока черновик (7 дек)
+    var drift = hasRec ? accs.map(function (a) { var e = rec[a.id], src = e && e.src ? srcOf(a) : null; return src && src.kind === e.src && src.cents !== e.cents && (src.kind !== "debt" || draft) ? { a: a, was: e.cents, now: src.cents, label: src.label } : null; }).filter(Boolean) : [];
     function driftCard() {
       if (!drift.length) return "";
       return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>После того как ты вписала остатки, поменялось:</p><ul class='rs-drift-l'>{!li}</ul><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button></div>", {
