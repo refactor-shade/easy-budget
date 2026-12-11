@@ -128,13 +128,19 @@
     return s;
   }
 
+  // капитал на конец каждой недели (для «Мы»: капитал на эту неделю, а не на конец месяца — 11 дек)
+  function weekCaps(state, y) {
+    if (state.years[y] && state.years[y].archived) return null;
+    var c = E.compute(state, y).cap;
+    return c ? c.map(function (v) { return v === null || v === undefined ? null : Math.round(v); }) : null;
+  }
   // Итоги по месяцам для уровня «только итоги» (без приватных категорий)
   function buildSummary(state) {
     var pub = splitPrivate(state).pub;
     pub._ver = 1;
     var out = { years: {}, hasPrivate: pub.hasPrivate, rate: pub.settings.rate, updatedAt: new Date().toISOString() };
     Object.keys(pub.years).forEach(function (y) {
-      try { var m = E.monthly(pub, y); out.years[y] = { months: m.months, total: m.total, archived: !!pub.years[y].archived }; } catch (e) { /* пропустить год */ }
+      try { var m = E.monthly(pub, y); out.years[y] = { months: m.months, total: m.total, archived: !!pub.years[y].archived, capW: weekCaps(pub, y) }; } catch (e) { /* пропустить год */ }
     });
     return out;
   }
@@ -586,5 +592,5 @@
 
   var cloud = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && root.supabase);
   root.BudgetStore = cloud ? CloudStore() : LocalStore();
-  root.BudgetStoreUtil = { merge3: merge3, splitPrivate: splitPrivate, mergePrivate: mergePrivate, buildSummary: buildSummary, fromRow: fromRow, toRow: toRow, kvGet: kvGet, kvSet: kvSet };
+  root.BudgetStoreUtil = { merge3: merge3, splitPrivate: splitPrivate, mergePrivate: mergePrivate, buildSummary: buildSummary, weekCaps: weekCaps, fromRow: fromRow, toRow: toRow, kvGet: kvGet, kvSet: kvSet };
 })(window);
