@@ -427,11 +427,21 @@
     var debtOn = debtTo === E.todayISO() ? "" : " на " + dayGen(debtTo);
     function srcOf(a) {
       if (a.kind !== "cash_flow" || E.accCur(a) !== "EUR" || !E.accountActive(a, wk) || RO()) return null;
-      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, label: "из «Общих»" + debtOn }; }
+      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, to: debtTo, label: "из «Общих»" + debtOn }; }
       if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), label: "в «Наличке»" };
       return null;
     }
     function centsStr(c) { c = Math.round(c); return (c / 100).toFixed(c % 100 ? 2 : 0).replace(".", ","); } // 137,70 — не 137,7
+    // Поле следует за источником? Наличка — только если в поле ровно сумма из «Налички».
+    // Долг — если формула НАЧИНАЕТСЯ с числа из «Общих»: «2022,14+32,05-9,89» — первое число из «Общих», остальное свои долги (7 дек)
+    function srcRest(kind, v, sv) {
+      v = String(v || "").trim(); sv = String(sv || "");
+      if (!sv) return null;
+      if (v === sv) return "";
+      if (kind !== "debt" || v.indexOf(sv) !== 0) return null;
+      var rest = v.slice(sv.length);
+      return /^\s*[-+−–]/.test(rest) ? rest : null; // «2022,145» — уже другое число
+    }
     var flow = accs.filter(function (a) { return a.kind !== "info"; }), info = accs.filter(function (a) { return a.kind === "info"; });
     function nums(f, calc, d) {
       return tpl("<div class='rc-nums'><div><span>на счетах</span><b>{f}</b></div><div><span>по плану</span><b>{c}</b></div>" +
@@ -489,8 +499,12 @@
         var sub = a.kind === "info" ? "для справки" + (lkT ? " · было " + lkT : "") : !active ? from : (lkT ? "было " + lkT : "") + (acur ? (lkT ? " · " : "") + "в " + acur + ", по курсу" : "");
         var dis = a.kind === "cash_flow" && !active ? " disabled" : "";
         var src = srcOf(a), tv = typed ? typed["recForm:" + a.id] : undefined;
-        var synced = src && (typed ? tv !== undefined && !!typed["srcv:recForm:" + a.id] : !!(e && e.src === src.kind));
-        var srcAttr = src ? tpl(" data-src='{k}'{!sv}", { k: src.kind, sv: synced ? tpl(" data-srcv='{v}'", { v: centsStr(src.cents) }) : "" }) : "";
+        // хвост формулы после числа из источника: при новом открытии число обновляется, свои долги остаются
+        var tsv = typed ? typed["srcv:recForm:" + a.id] : undefined, rest = null;
+        if (src && typed) rest = tv !== undefined && tsv ? srcRest(src.kind, tv, typeof tsv === "string" ? tsv : tv) : null;
+        else if (src && e && e.src === src.kind) rest = srcRest(src.kind, numShow(e.expr), e.srcCents !== undefined ? centsStr(e.srcCents) : numShow(e.expr));
+        var synced = rest !== null;
+        var srcAttr = src ? tpl(" data-src='{k}' data-srcto='{to}'{!sv}", { k: src.kind, to: src.to || "", sv: synced ? tpl(" data-srcv='{v}'", { v: centsStr(src.cents) }) : "" }) : "";
         // R02: «было 3 570» — кнопка «вписать как было». Значение видно в поле, подтверждает сама кнопкой «Дальше»
         var wasBtn = lkT && active && a.kind !== "info" && !RO() ? tpl("<button type='button' class='linkish rc-was' data-wasfill='{id}' data-v='{v}' aria-label='Вписать как было: {t}'>было {t}</button>", { id: a.id, v: String(lk / 100).replace(".", ","), t: lkT }) : "";
         if (wasBtn) sub = acur ? " · в " + acur + ", по курсу" : "";
@@ -498,10 +512,10 @@
           "<span class='rc-inp'><span class='rc-ops'><button type='button' class='rc-sign' data-op='-' aria-label='Вставить «−» в сумму'{!dis}>−</button><button type='button' class='rc-sign' data-op='+' aria-label='Вставить «+» в сумму'{!dis}>+</button></span>" +
           "<input id='rf_{id}' type='text' inputmode='decimal' name='{id}' value='{v}' placeholder=''{!dis}{!srcAttr}></span></div>", {
             info: a.kind === "info" ? " info" : "", id: a.id, n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), cur: acur && a.name.indexOf(acur) < 0 ? " " + acur : "", sub: sub, dis: dis, srcAttr: srcAttr,
-            v: synced ? centsStr(src.cents) : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
+            v: synced ? centsStr(src.cents) + rest : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
             was: wasBtn,
             cash: isCash ? tpl("{sep}<button type='button' class='linkish' data-cashfill='{id}'>в «Наличке» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, sum: E.fmt(Cash.cashEurTotal(), { dec: 0 }) }) :
-              debt ? tpl("{sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>из «Общих»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: String(debt.cents / 100).replace(".", ","), on: debtOn,
+              debt ? tpl("{sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>из «Общих»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: centsStr(debt.cents), on: debtOn,
                 miss: debt.miss.length ? " · без " + debt.miss.join(", ") + " — нет курса" : "",
                 sum: E.fmt(debt.cents, { dec: 0, plus: true }), al: "Вписать долг из «Общих» на " + (debtOn ? dayGen(debtTo) : "сегодня") + ": " + debt.who + (debt.miss.length ? ", без " + debt.miss.join(", ") + " — нет курса" : "") }) : "" });
       };
@@ -524,7 +538,16 @@
 
     // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — предлагаем обновить (23 ноя)
     // долг «на сегодня» растёт с каждой новой общей тратой — после «Завершить» не дёргаем, только пока черновик (7 дек)
-    var drift = hasRec ? accs.map(function (a) { var e = rec[a.id], src = e && e.src ? srcOf(a) : null; return src && src.kind === e.src && src.cents !== e.cents && (src.kind !== "debt" || draft) ? { a: a, was: e.cents, now: src.cents, label: src.label } : null; }).filter(Boolean) : [];
+    // Долг сравниваем на ту же дату, на какую он вписан (srcTo): траты после неё — уже следующая сверка, не «поменялось» (7 дек)
+    var drift = hasRec ? accs.map(function (a) {
+      var e = rec[a.id], src = e && e.src ? srcOf(a) : null;
+      if (!src || src.kind !== e.src) return null;
+      if (src.kind !== "debt") return src.cents !== e.cents ? { a: a, was: e.cents, now: src.cents, label: src.label, expr: centsStr(src.cents) } : null;
+      var to = e.srcTo || wk.to, dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
+      var rest = srcRest("debt", numShow(e.expr), centsStr(was));
+      if (now === was || rest === null) return null;
+      return { a: a, was: was, now: now, label: "из «Общих»" + (to === E.todayISO() ? "" : " на " + dayGen(to)), expr: centsStr(now) + rest, srcTo: to };
+    }).filter(Boolean) : [];
     function driftCard() {
       if (!drift.length) return "";
       return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>После того как ты вписала остатки, поменялось:</p><ul class='rs-drift-l'>{!li}</ul><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button></div>", {
@@ -600,7 +623,11 @@
     var rdb = $main.querySelector("#recDrift"); if (rdb) rdb.onclick = function () {
       if (!inDraft()) startDraft(y, w); // правка сверки — через черновик, как «Поправить остатки»
       var ry = state.years[y]; ry.recon = ry.recon || {}; ry.recon[w] = ry.recon[w] || {};
-      drift.forEach(function (x) { ry.recon[w][x.a.id] = { expr: centsStr(x.now), cents: x.now, src: rec[x.a.id].src }; });
+      drift.forEach(function (x) {
+        var ne = { expr: x.expr, cents: E.exprCents(x.expr), src: rec[x.a.id].src };
+        if (x.srcTo) { ne.srcCents = x.now; ne.srcTo = x.srcTo; } // долг: меняется только первое число, свои долги в хвосте остаются
+        ry.recon[w][x.a.id] = ne;
+      });
       ui.recStep = 2; changed(false, "Остатки обновлены");
     };
     var rrn = $main.querySelector("#rcRepNo"); if (rrn) rrn.onclick = function () { repeatsNo(y, repeatsFor(y)); changed(); toast("Больше не предлагаю"); };
@@ -623,7 +650,7 @@
         $main.querySelectorAll("#recForm input, #recInfo input, #savForm input").forEach(function (i) {
           if (!i.value.trim() || i.disabled) return;
           t[i.form.id + ":" + i.name] = i.value;
-          if (i.dataset.srcv && i.dataset.srcv === i.value) t["srcv:" + i.form.id + ":" + i.name] = 1; // вписано из «Налички» / «Общих» и не правилось руками
+          if (srcRest(i.dataset.src, i.value, i.dataset.srcv) !== null) t["srcv:" + i.form.id + ":" + i.name] = i.dataset.srcv; // вписано из «Налички» / «Общих» (долг — можно с хвостом формулы)
         });
         if (!inDraft()) { if (!Object.keys(t).length) return; startDraft(y, w); }
         myState.recDraft.typed = t; save();
@@ -643,7 +670,7 @@
       $main.querySelectorAll("[data-wasfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.wasfill + "]"); i.value = b.dataset.v; liveResult(); keepTyped(); i.focus(); }; });
       $main.querySelectorAll("[data-cashfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.cashfill + "]"); i.value = centsStr(Cash.cashEurTotal()); i.dataset.srcv = i.value; liveResult(); keepTyped(); }; });
       // долг из «Общих» — в поле; свои долги (кто-то ещё) дописываются формулой: 120+300
-      $main.querySelectorAll("[data-debtfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.debtfill + "]"); i.value = b.dataset.v; i.dataset.srcv = i.value; liveResult(); keepTyped(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* ок */ } }; });
+      $main.querySelectorAll("[data-debtfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.debtfill + "]"); i.value = b.dataset.v; i.dataset.srcv = i.value; i.dataset.srcto = debtTo; liveResult(); keepTyped(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* ок */ } }; });
       liveResult();
       $main.querySelector("#recNext").onclick = function () {
         var nr = {}, ns = {};
@@ -652,7 +679,10 @@
             var inp = $main.querySelector("#recForm [name=" + a.id + "], #recInfo [name=" + a.id + "]");
             if (!inp || !inp.value.trim()) return;
             nr[a.id] = { expr: inp.value.trim(), cents: E.exprCents(inp.value) };
-            if (inp.dataset.src && inp.dataset.srcv === inp.value) nr[a.id].src = inp.dataset.src; // следует за «Наличкой» / «Общими»
+            if (inp.dataset.src && srcRest(inp.dataset.src, inp.value, inp.dataset.srcv) !== null) { // следует за «Наличкой» / «Общими»
+              nr[a.id].src = inp.dataset.src;
+              if (inp.dataset.src === "debt") { nr[a.id].srcCents = E.exprCents(inp.dataset.srcv); nr[a.id].srcTo = inp.dataset.srcto || wk.to; }
+            }
           });
           E.CAPITAL_ROWS.forEach(function (cr) {
             var inp = $main.querySelector("#savForm [name=" + cr.key + "]");

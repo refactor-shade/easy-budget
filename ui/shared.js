@@ -402,7 +402,7 @@
     var job = p.theirLevel === "full" ? Store.loadBudgetOf(p.userId).then(function (row) {
       if (!row) return null;
       var st = migrate(row.data); st._ver = 1;
-      var yrs = {}; Object.keys(st.years).forEach(function (y) { try { var m = E.monthly(st, y); yrs[y] = { months: m.months, total: m.total, archived: !!st.years[y].archived }; } catch (e) { /* пропуск */ } });
+      var yrs = {}; Object.keys(st.years).forEach(function (y) { try { var m = E.monthly(st, y); yrs[y] = { months: m.months, total: m.total, archived: !!st.years[y].archived, capW: BudgetStoreUtil.weekCaps(st, y) }; } catch (e) { /* пропуск */ } });
       return { years: yrs };
     }) : p.theirLevel === "totals" ? Store.loadSummaryOf(p.userId).then(function (row) { return row ? row.data : null; }) : Promise.resolve(null);
     return job.then(function (d) { ui.us = { id: p.userId, name: p.name, level: p.theirLevel, data: d, at: Date.now() }; return ui.us; })
@@ -431,7 +431,15 @@
     var nowM = String(new Date().getFullYear()) === y ? new Date().getMonth() : 11;
     var sum = function (k, m) { var a = mine.months[m][k] || 0, b = both ? (theirs.months[m][k] || 0) : 0; return a + b; };
     var tot = function (k) { return (mine.total[k] || 0) + (both ? (theirs.total[k] || 0) : 0); };
-    var capMe = mine.months[nowM].cap, capThem = both ? theirs.months[nowM].cap : null;
+    // капитал — на конец ЭТОЙ недели, как на «Главной»; раньше брался конец месяца, и в него попадал весь план месяца (11 дек).
+    // Прошлые годы и архив — на конец года. Партнёр со старой версией (нет capW) — на конец месяца, с пометкой
+    var wNow = E.weekOfDate(E.todayISO()), wi = wNow && String(wNow.year) === y && !state.years[y].archived ? wNow.idx : null;
+    var rMe = wi !== null ? E.compute(state, y) : null;
+    var capMe = wi !== null && rMe.cap ? rMe.cap[wi] : mine.months[nowM].cap;
+    var themW = both && wi !== null && theirs.capW && theirs.capW[wi] !== null && theirs.capW[wi] !== undefined;
+    var capThem = both ? (themW ? theirs.capW[wi] : theirs.months[nowM].cap) : null;
+    var capWhen = wi !== null ? dayGen(rMe.weeks[wi].to) : "конец " + E.MONTHS_GEN[nowM];
+    var capNote = both && wi !== null && !themW ? " · у " + nameGen(pName) + " — на конец " + E.MONTHS_GEN[nowM] : ""; 
     var html = tpl("<div class='page-head'><div class='chips'>{!chips}</div></div>", { chips: ys.map(function (x) { return tpl("<button class='chip{on}' data-uy='{y}'>{y}</button>", { on: x === y ? " on" : "", y: x }); }).join("") });
     if (!both) html += tpl("<div class='hint' style='margin:0 0 14px'>{t} Пока — твои цифры и общие траты.</div>", {
       t: ui.us ? pName + " пока не открыла свой бюджет" + (ui.us.data ? " за " + y : "") + ". В её «Настройках → Мы и доступ» можно открыть итоги или весь бюджет." : "Цифры на двоих появятся, когда партнёр войдёт в приложение и откроет доступ к своему бюджету." });
@@ -439,8 +447,8 @@
     var months = nowM + 1;
     // 1. капитал вместе
     var capAll = (capMe || 0) + (capThem || 0), pMe = both && capAll > 0 ? Math.max(0, Math.min(100, Math.round((capMe || 0) / capAll * 100))) : 100;
-    html += tpl("<div class='card ut-cap'><div class='small muted'>{t}<button type='button' class='q-btn' data-explain='cap' aria-label='Что такое капитал'>?</button></div><div class='ut-sum'>{sum}</div>{!bar}<div class='small muted' style='margin-top:6px'>на конец {m}</div></div>", {
-      t: both ? "Капитал вместе" : "Капитал", sum: capMe === null ? "—" : eur(rnd(capAll), { dec: 0 }), m: E.MONTHS_GEN[nowM],
+    html += tpl("<div class='card ut-cap'><div class='small muted'>{t}<button type='button' class='q-btn' data-explain='cap' aria-label='Что такое капитал'>?</button></div><div class='ut-sum'>{sum}</div>{!bar}<div class='small muted' style='margin-top:6px'>на {m}{note}</div></div>", {
+      t: both ? "Капитал вместе" : "Капитал", sum: capMe === null ? "—" : eur(rnd(capAll), { dec: 0 }), m: capWhen, note: capNote,
       bar: both ? tpl("<div class='ut-bar'><i style='width:{a}%'></i><i style='width:{b}%'></i></div><div class='ut-leg'><span><b class='d1'>●</b> {me} {cm}</span><span><b class='d2'>●</b> {p} {cp}</span></div>", {
         a: pMe, b: 100 - pMe, me: meName, cm: eur(rnd(capMe || 0), { dec: 0 }), p: pName, cp: eur(rnd(capThem || 0), { dec: 0 }) }) : "" });
     // 2. сколько тратим вдвоём — прозрачно: общие целиком + личное каждой сверх своей доли в общих
