@@ -24,6 +24,17 @@
       var rd = myState && myState.recDraft, rdk = rd ? rd.key.split(":") : null;
       if (rd) todo.unshift({ k: "warn", ic: "✓", h: (rd.editing ? "Правка сверки за " : "Сверка за ") + shortWeek(rdk[0], Number(rdk[1])) + " не закончена", p: "Остатки в черновике — в бюджете их пока нет. Открой и нажми «Завершить» или удали черновик.", act: "recdraft", rw: { year: rdk[0], week: Number(rdk[1]) } });
       if (fw && fr.fact[fw.week] === null && !(rd && rd.key === fw.year + ":" + fw.week)) todo.push({ ic: "✓", h: "Сверка за " + shortWeek(fw.year, fw.week), p: missed > 1 && missed < 60 ? "Не сверено недель: " + missed + ". Хватит сверить последнюю." : "Впиши остатки — пара минут.", act: "recon", rw: fw });
+      // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — то же, что карточка «Цифры поменялись» в Сверке
+      var drWeeks = [];
+      if (rd) drWeeks.push({ year: rdk[0], week: Number(rdk[1]), draft: true });
+      if (fw && !(rd && rd.key === fw.year + ":" + fw.week)) drWeeks.push({ year: fw.year, week: fw.week });
+      drWeeks.forEach(function (q) {
+        var st0 = state, dr = [];
+        try { if (q.draft) useDraft(q.year, q.week); dr = window.Plan && Plan.reconDrift ? Plan.reconDrift(q.year, q.week) : []; } finally { state = st0; }
+        if (!dr.length) return;
+        todo.push({ ic: "↻", h: "Цифры в сверке поменялись", rw: { year: q.year, week: q.week }, act: "recdrift",
+          p: dr.map(function (x) { return x.a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, "") + ": " + eur(x.was) + " → " + eur(x.now); }).join("; ") + ". Обнови сверку за " + shortWeek(q.year, q.week) + " или оставь как есть." });
+      });
       // дело «Расхождение …» убрано: вывод уже разобран на шаге «Проверка», на Главной его всю неделю не держим
       var yrH = state.years[y], planEmpty = !(yrH.recurring || []).length && !Object.keys(yrH.entries || {}).some(function (k) { return Object.keys(yrH.entries[k]).length; });
       if (planEmpty) todo.unshift({ ic: "↻", h: "Заполнить план на " + y, p: "Начни с того, что повторяется: зарплата, аренда, подписки. Один раз — и суммы встанут во все недели.", act: "recurring" });
@@ -101,7 +112,7 @@
     var REC_ACT = { recon: 1, recdraft: 1 };
     var rest = todo.filter(function (x) { return !REC_ACT[x.act]; });
     var todoShown = rest.slice(0, 3);
-    var TD_EMOJI = { shared: "🤝", tolog: "🧾", fx: "💱", fixfx: "💱", month: "📅", setup: "⚙️", year: "🗓️", tour: "👋", reminder: "⏰", install: "📲", backup: "💾" };
+    var TD_EMOJI = { recdrift: "🔄", shared: "🤝", tolog: "🧾", fx: "💱", fixfx: "💱", month: "📅", setup: "⚙️", year: "🗓️", tour: "👋", reminder: "⏰", install: "📲", backup: "💾" };
     var tdEmoji = function (x) { return /в личном плане/.test(x.h) ? "🧾" : x.k === "warn" ? "⚠️" : TD_EMOJI[x.act] || "•"; };
 
     // сумма: целая часть крупно, копейки и знак валюты — мельче и серым
@@ -293,6 +304,7 @@
         if (a === "fixfx") return go("#settings", function () { ui.setSec = "money"; render(); window.scrollTo(0, 0); });
         if (a === "backup") { Settings.backupDownload(); return render(); }
         if (a === "recdraft") { ui.recWeek = td.rw; ui.recStep = 2; return go("#recon"); }
+        if (a === "recdrift") { ui.recWeek = td.rw; ui.recStep = null; return go("#recon"); }
         if (a === "recon") ui.recWeek = td.rw || { year: y, week: w };
         ui.year = y; ui.week = w; go("#" + a);
     }

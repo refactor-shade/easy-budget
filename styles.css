@@ -2505,3 +2505,12 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
   .rs-hero > .rs-pair span { font-size: 13px; }
   .rs-hero > .rs-pair b { margin: 0; text-align: right; }
 }
+/* «Цифры поменялись»: строка — счёт и откуда цифра слева, было → стало справа */
+.rs-drift-l { list-style: none; padding: 0; margin: 10px 0 14px; }
+.rs-drift-l li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+.rs-drift-l li:last-child { border-bottom: 1px solid var(--line); }
+.rs-drift-l .dr-n { min-width: 0; font-size: 15px; }
+.rs-drift-l .dr-n small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.rs-drift-l .dr-v { flex: none; white-space: nowrap; font-size: 15px; color: var(--muted); }
+.rs-drift-l .dr-v b { color: var(--ink); font-weight: 500; }
+.rs-drift-l .dr-v s { color: var(--muted); }

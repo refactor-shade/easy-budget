@@ -421,27 +421,7 @@
     var accs = state.accounts.filter(function (a) { return !a.archived; }).sort(function (a, b) { return a.sort - b.sort; });
     // Счета, у которых есть «источник» в приложении: наличка (сумма карманов) и долг (баланс «Общих» на конец недели).
     // Если остаток вписан кнопкой из источника, он следует за источником: поправила «Общие» — в сверке новая цифра (23 ноя)
-    var weekFresh = wk.to >= E.addDays(E.todayISO(), -8); // наличка — сумма карманов сейчас, не на дату: следим только за свежей неделей
-    // долг: у свежей недели — на сегодня, как в «Общих» (банк ты тоже вписываешь на сегодня); у старой — на конец той недели (7 дек)
-    var debtTo = weekFresh ? E.todayISO() : wk.to;
-    var debtOn = debtTo === E.todayISO() ? "" : " на " + dayGen(debtTo);
-    function srcOf(a) {
-      if (a.kind !== "cash_flow" || E.accCur(a) !== "EUR" || !E.accountActive(a, wk) || RO()) return null;
-      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, to: debtTo, label: "из «Общих»" + debtOn }; }
-      if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), to: E.todayISO(), label: "в «Наличке»" };
-      return null;
-    }
-    function centsStr(c) { c = Math.round(c); return (c / 100).toFixed(c % 100 ? 2 : 0).replace(".", ","); } // 137,70 — не 137,7
-    // Поле следует за источником? Наличка — только если в поле ровно сумма из «Налички».
-    // Долг — если формула НАЧИНАЕТСЯ с числа из «Общих»: «2022,14+32,05-9,89» — первое число из «Общих», остальное свои долги (7 дек)
-    function srcRest(kind, v, sv) {
-      v = String(v || "").trim(); sv = String(sv || "");
-      if (!sv) return null;
-      if (v === sv) return "";
-      if (kind !== "debt" || v.indexOf(sv) !== 0) return null;
-      var rest = v.slice(sv.length);
-      return /^\s*[-+−–]/.test(rest) ? rest : null; // «2022,145» — уже другое число
-    }
+    var rs = reconSrc(y, w), weekFresh = rs.weekFresh, debtTo = rs.debtTo, debtOn = rs.debtOn, srcOf = rs.srcOf, centsStr = rs.centsStr, srcRest = rs.srcRest;
     var flow = accs.filter(function (a) { return a.kind !== "info"; }), info = accs.filter(function (a) { return a.kind === "info"; });
     function nums(f, calc, d) {
       return tpl("<div class='rc-nums'><div><span>на счетах</span><b>{f}</b></div><div><span>по плану</span><b>{c}</b></div>" +
@@ -548,25 +528,11 @@
     // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — предлагаем обновить (23 ноя)
     // долг «на сегодня» растёт с каждой новой общей тратой — после «Завершить» не дёргаем, только пока черновик (7 дек)
     // Долг сравниваем на ту же дату, на какую он вписан (srcTo): траты после неё — уже следующая сверка, не «поменялось» (7 дек)
-    var drift = hasRec ? accs.map(function (a) {
-      var e = rec[a.id], src = e && e.src ? srcOf(a) : null;
-      if (!src || src.kind !== e.src) return null;
-      var to = e.srcTo || wk.to, on = to === E.todayISO() ? "" : " на " + dayGen(to);
-      // наличка — тоже на дату, когда вписана: трата уже в новой неделе — не «поменялось» (14 дек)
-      if (src.kind === "cash") {
-        var cn = Cash.cashEurTotal(to, e.srcAt);
-        if (cn === null || cn === e.cents || cn === e.srcOk) return null;
-        return { a: a, kind: "cash", was: e.cents, now: cn, label: "в «Наличке»" + on, expr: centsStr(cn), srcTo: to, srcAt: e.srcAt };
-      }
-      var dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
-      var rest = srcRest("debt", numShow(e.expr), centsStr(was));
-      if (now === was || now === e.srcOk || rest === null) return null;
-      return { a: a, kind: "debt", was: was, now: now, label: "из «Общих»" + on, expr: centsStr(now) + rest, srcTo: to };
-    }).filter(Boolean) : [];
+    var drift = hasRec ? reconDrift(y, w) : [];
     function driftCard() {
       if (!drift.length) return "";
-      return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>После того как ты вписала остатки, поменялось:</p><ul class='rs-drift-l'>{!li}</ul><div class='row'><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button><button type='button' class='btn ghost sm' id='recDriftNo'>Оставить как есть</button></div></div>", {
-        li: drift.map(function (x) { return tpl("<li>{n} — {l}: <s>{was}</s> → <b>{now}</b></li>", { n: x.a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), l: x.label, was: eur(x.was), now: eur(x.now) }); }).join("") });
+      return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>С тех пор как ты вписала остатки.</p><ul class='rs-drift-l'>{!li}</ul><div class='row'><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button><button type='button' class='btn ghost sm' id='recDriftNo'>Оставить как есть</button></div></div>", {
+        li: drift.map(function (x) { return tpl("<li><span class='dr-n'>{n}<small>{l}</small></span><span class='dr-v num'><s>{was}</s> → <b>{now}</b></span></li>", { n: x.a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), l: x.label, was: eur(x.was), now: eur(x.now) }); }).join("") });
     }
     if (step !== 1) html += driftCard();
 
@@ -771,6 +737,56 @@
       $main.querySelectorAll("[data-go]").forEach(function (tr) { tr.onclick = function () { var p = tr.dataset.go.split(":"); ui.recWeek = { year: p[0], week: Number(p[1]) }; ui.recStep = 3; render(); }; });
     }
   };
+
+
+  // источники остатков (наличка, долг из «Общих») для недели — общие для Сверки и Главной
+  function reconSrc(y, w) {
+    var wk = E.compute(state, y).weeks[w];
+    var weekFresh = wk.to >= E.addDays(E.todayISO(), -8); // наличка — сумма карманов сейчас, не на дату: следим только за свежей неделей
+    // долг: у свежей недели — на сегодня, как в «Общих» (банк ты тоже вписываешь на сегодня); у старой — на конец той недели (7 дек)
+    var debtTo = weekFresh ? E.todayISO() : wk.to;
+    var debtOn = debtTo === E.todayISO() ? "" : " на " + dayGen(debtTo);
+    function srcOf(a) {
+      if (a.kind !== "cash_flow" || E.accCur(a) !== "EUR" || !E.accountActive(a, wk) || RO()) return null;
+      if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, to: debtTo, label: "из «Общих»" + debtOn }; }
+      if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), to: E.todayISO(), label: "в «Наличке»" };
+      return null;
+    }
+    function centsStr(c) { c = Math.round(c); return (c / 100).toFixed(c % 100 ? 2 : 0).replace(".", ","); } // 137,70 — не 137,7
+    // Поле следует за источником? Наличка — только если в поле ровно сумма из «Налички».
+    // Долг — если формула НАЧИНАЕТСЯ с числа из «Общих»: «2022,14+32,05-9,89» — первое число из «Общих», остальное свои долги (7 дек)
+    function srcRest(kind, v, sv) {
+      v = String(v || "").trim(); sv = String(sv || "");
+      if (!sv) return null;
+      if (v === sv) return "";
+      if (kind !== "debt" || v.indexOf(sv) !== 0) return null;
+      var rest = v.slice(sv.length);
+      return /^\s*[-+−–]/.test(rest) ? rest : null; // «2022,145» — уже другое число
+    }
+    return { wk: wk, weekFresh: weekFresh, debtTo: debtTo, debtOn: debtOn, srcOf: srcOf, centsStr: centsStr, srcRest: srcRest };
+  }
+  // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось: [{ a, kind, was, now, label, expr, srcTo, srcAt }]
+  function reconDrift(y, w) {
+    var rec = (state.years[y].recon || {})[w] || {};
+    if (!Object.keys(rec).length) return [];
+    var rs = reconSrc(y, w), wk = rs.wk, srcOf = rs.srcOf, centsStr = rs.centsStr, srcRest = rs.srcRest;
+    var accs = state.accounts.filter(function (a) { return !a.archived; }).sort(function (a, b) { return a.sort - b.sort; });
+    return accs.map(function (a) {
+      var e = rec[a.id], src = e && e.src ? srcOf(a) : null;
+      if (!src || src.kind !== e.src) return null;
+      var to = e.srcTo || wk.to, on = to === E.todayISO() ? "" : " на " + dayGen(to);
+      // наличка — тоже на дату, когда вписана: трата уже в новой неделе — не «поменялось» (14 дек)
+      if (src.kind === "cash") {
+        var cn = Cash.cashEurTotal(to, e.srcAt);
+        if (cn === null || cn === e.cents || cn === e.srcOk) return null;
+        return { a: a, kind: "cash", was: e.cents, now: cn, label: "в «Наличке»" + on, expr: centsStr(cn), srcTo: to, srcAt: e.srcAt };
+      }
+      var dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
+      var rest = srcRest("debt", numShow(e.expr), centsStr(was));
+      if (now === was || now === e.srcOk || rest === null) return null;
+      return { a: a, kind: "debt", was: was, now: now, label: "из «Общих»" + on, expr: centsStr(now) + rest, srcTo: to };
+    }).filter(Boolean);
+  }
 
   // Шаг 1: долг из «Общих» на конец недели, в евро. > 0 — партнёр должен мне. Валюты без курса не входят — их перечисляем в miss
   function sharedDebt(to) {
@@ -1090,5 +1106,5 @@
   }
 
   // для других экранов — только это; остальное внутри модуля
-  window.Plan = { kpi: kpi, yearChips: yearChips, bindYearChips: bindYearChips };
+  window.Plan = { kpi: kpi, yearChips: yearChips, bindYearChips: bindYearChips, reconDrift: reconDrift };
 })();
