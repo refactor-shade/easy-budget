@@ -22,9 +22,11 @@
     return K.sharedLines(c, sh.expenses, true);
   }
   function cashToEur(cents, cur) { var fx = state.settings.fx || {}; return cur === "RUB" ? cents / (fx.RUB || state.settings.rate || 95) : cur === "USD" ? cents / (fx.USD || 1.08) : cents; }
-  function cashEurTotal() {
+  // until — сумма на конец этого дня; at — траты этого же дня, внесённые позже at (мс), не считаем (сверка 14 дек)
+  function cashEurTotal(until, at) {
     var c = state.cash; if (!c || !c.pockets.length) return null;
-    var b = K.balances(c, cashLines()), t = 0;
+    var keep = function (t) { return !until || t.date < until || (t.date === until && !(at && t.ts && t.ts > at)); };
+    var b = until ? K.balances(Object.assign({}, c, { tx: (c.tx || []).filter(keep) }), cashLines().filter(keep)) : K.balances(c, cashLines()), t = 0;
     // только евро-карманы: рубли и доллары видны в своих плитках, в итог € не входят
     c.pockets.filter(function (p) { return !p.archived && (!p.cur || p.cur === "EUR"); }).forEach(function (p) { t += b[p.id] || 0; });
     return Math.round(t);

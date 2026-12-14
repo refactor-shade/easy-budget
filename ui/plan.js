@@ -428,7 +428,7 @@
     function srcOf(a) {
       if (a.kind !== "cash_flow" || E.accCur(a) !== "EUR" || !E.accountActive(a, wk) || RO()) return null;
       if (/долг/i.test(a.name) && sh) { var dd = sharedDebt(debtTo); return { kind: "debt", cents: dd ? dd.cents : 0, to: debtTo, label: "из «Общих»" + debtOn }; }
-      if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), label: "в «Наличке»" };
+      if (/налич/i.test(a.name) && !/₽|руб/i.test(a.name) && Cash.cashEurTotal() !== null && weekFresh) return { kind: "cash", cents: Cash.cashEurTotal(), to: E.todayISO(), label: "в «Наличке»" };
       return null;
     }
     function centsStr(c) { c = Math.round(c); return (c / 100).toFixed(c % 100 ? 2 : 0).replace(".", ","); } // 137,70 — не 137,7
@@ -542,15 +542,21 @@
     var drift = hasRec ? accs.map(function (a) {
       var e = rec[a.id], src = e && e.src ? srcOf(a) : null;
       if (!src || src.kind !== e.src) return null;
-      if (src.kind !== "debt") return src.cents !== e.cents ? { a: a, was: e.cents, now: src.cents, label: src.label, expr: centsStr(src.cents) } : null;
-      var to = e.srcTo || wk.to, dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
+      var to = e.srcTo || wk.to, on = to === E.todayISO() ? "" : " на " + dayGen(to);
+      // наличка — тоже на дату, когда вписана: трата уже в новой неделе — не «поменялось» (14 дек)
+      if (src.kind === "cash") {
+        var cn = Cash.cashEurTotal(to, e.srcAt);
+        if (cn === null || cn === e.cents || cn === e.srcOk) return null;
+        return { a: a, kind: "cash", was: e.cents, now: cn, label: "в «Наличке»" + on, expr: centsStr(cn), srcTo: to, srcAt: e.srcAt };
+      }
+      var dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
       var rest = srcRest("debt", numShow(e.expr), centsStr(was));
-      if (now === was || rest === null) return null;
-      return { a: a, was: was, now: now, label: "из «Общих»" + (to === E.todayISO() ? "" : " на " + dayGen(to)), expr: centsStr(now) + rest, srcTo: to };
+      if (now === was || now === e.srcOk || rest === null) return null;
+      return { a: a, kind: "debt", was: was, now: now, label: "из «Общих»" + on, expr: centsStr(now) + rest, srcTo: to };
     }).filter(Boolean) : [];
     function driftCard() {
       if (!drift.length) return "";
-      return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>После того как ты вписала остатки, поменялось:</p><ul class='rs-drift-l'>{!li}</ul><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button></div>", {
+      return tpl("<div class='card rs-drift'><h2>Цифры поменялись</h2><p class='small muted'>После того как ты вписала остатки, поменялось:</p><ul class='rs-drift-l'>{!li}</ul><div class='row'><button type='button' class='btn primary sm' id='recDrift'>Обновить в сверке</button><button type='button' class='btn ghost sm' id='recDriftNo'>Оставить как есть</button></div></div>", {
         li: drift.map(function (x) { return tpl("<li>{n} — {l}: <s>{was}</s> → <b>{now}</b></li>", { n: x.a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), l: x.label, was: eur(x.was), now: eur(x.now) }); }).join("") });
     }
     if (step !== 1) html += driftCard();
@@ -625,10 +631,16 @@
       var ry = state.years[y]; ry.recon = ry.recon || {}; ry.recon[w] = ry.recon[w] || {};
       drift.forEach(function (x) {
         var ne = { expr: x.expr, cents: E.exprCents(x.expr), src: rec[x.a.id].src };
-        if (x.srcTo) { ne.srcCents = x.now; ne.srcTo = x.srcTo; } // долг: меняется только первое число, свои долги в хвосте остаются
+        if (x.kind === "debt") { ne.srcCents = x.now; ne.srcTo = x.srcTo; } // долг: меняется только первое число, свои долги в хвосте остаются
+        else { ne.srcTo = x.srcTo; if (x.srcAt) ne.srcAt = x.srcAt; }
         ry.recon[w][x.a.id] = ne;
       });
       ui.recStep = 2; changed(false, "Остатки обновлены");
+    };
+    // «Оставить как есть» — запоминаем новую цифру и больше про неё не спрашиваем; поменяется ещё раз — спросим снова
+    var rdn = $main.querySelector("#recDriftNo"); if (rdn) rdn.onclick = function () {
+      drift.forEach(function (x) { rec[x.a.id].srcOk = x.now; });
+      changed(false, "Хорошо, оставила как есть");
     };
     var rrn = $main.querySelector("#rcRepNo"); if (rrn) rrn.onclick = function () { repeatsNo(y, repeatsFor(y)); changed(); toast("Больше не предлагаю"); };
 
@@ -668,7 +680,7 @@
         };
       });
       $main.querySelectorAll("[data-wasfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.wasfill + "]"); i.value = b.dataset.v; liveResult(); keepTyped(); i.focus(); }; });
-      $main.querySelectorAll("[data-cashfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.cashfill + "]"); i.value = centsStr(Cash.cashEurTotal()); i.dataset.srcv = i.value; liveResult(); keepTyped(); }; });
+      $main.querySelectorAll("[data-cashfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.cashfill + "]"); i.value = centsStr(Cash.cashEurTotal()); i.dataset.srcv = i.value; i.dataset.srcto = E.todayISO(); liveResult(); keepTyped(); }; });
       // долг из «Общих» — в поле; свои долги (кто-то ещё) дописываются формулой: 120+300
       $main.querySelectorAll("[data-debtfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.debtfill + "]"); i.value = b.dataset.v; i.dataset.srcv = i.value; i.dataset.srcto = debtTo; liveResult(); keepTyped(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* ок */ } }; });
       liveResult();
@@ -682,6 +694,7 @@
             if (inp.dataset.src && srcRest(inp.dataset.src, inp.value, inp.dataset.srcv) !== null) { // следует за «Наличкой» / «Общими»
               nr[a.id].src = inp.dataset.src;
               if (inp.dataset.src === "debt") { nr[a.id].srcCents = E.exprCents(inp.dataset.srcv); nr[a.id].srcTo = inp.dataset.srcto || wk.to; }
+              else { nr[a.id].srcTo = inp.dataset.srcto || E.todayISO(); nr[a.id].srcAt = Date.now(); } // наличка: на дату и момент, когда вписана
             }
           });
           E.CAPITAL_ROWS.forEach(function (cr) {
