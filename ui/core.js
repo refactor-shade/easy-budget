@@ -378,18 +378,18 @@ var GROUPS = {
   recon: ["recon"],
   plan: ["year", "recurring", "week", "log"],
   us: ["shared", "us", "tolog", "other"],
-  analysis: ["insights", "months", "analysis"],
+  analysis: ["analysis", "insights", "months"],
   settings: ["settings", "help"],
 };
 var SUBTABS = {
   plan: [["year", "Таблица"], ["recurring", "Регулярные"]],
   us: [["shared", "Общие траты"], ["us", "Наши итоги"]],
-  analysis: [["insights", "Мои выводы"], ["months", "Итоги месяцев"], ["analysis", "Графики"]],
+  analysis: [["analysis", "Графики"], ["insights", "Итоги"]], // «Графики» первыми, как в AnalysisV4
 };
 function routeGroup(route) { for (var g in GROUPS) if (GROUPS[g].indexOf(route) >= 0) return g; return "home"; }
 var GROUP_TITLE = { plan: "План", us: "Мы", analysis: "Анализ" };
 // «‹ Назад» ведёт туда, откуда пришла; если пришла по ссылке извне — в раздел по умолчанию
-var ROUTE_TITLE = { log: "История записей", home: "Главная", year: "План", recurring: "Регулярные", recon: "Сверка", cash: "Наличка", us: "Мы", shared: "Мы", tolog: "Общие и план", other: "Прочее", insights: "Анализ", months: "Анализ", analysis: "Анализ", settings: "Настройки", help: "Справка" };
+var ROUTE_TITLE = { log: "История записей", home: "Главная", year: "План", recurring: "Регулярные", recon: "Сверка", cash: "Наличка", us: "Мы", shared: "Мы", tolog: "Общие в плане", other: "Прочее", insights: "Анализ", months: "Анализ", analysis: "Анализ", settings: "Настройки", help: "Справка" };
 var BACK_DEFAULT = { log: "year", cash: "home", settings: "home", help: "settings", week: "year", tolog: "shared", other: "shared" }; // у Сверки своя ссылка в шапке
 function backHref(route, dflt) {
   dflt = dflt || BACK_DEFAULT[route];
@@ -778,11 +778,11 @@ function cellMenu(year, catId, w) {
   var next = E.addDays(wk.to, 1), month = E.addDays(wk.from, 28), canMove = has && c.block !== "savings";
   var item = function (act, label, sub, cls) { return tpl("<button type='button' class='cm-i{c}' data-cm='{a}'><span>{l}</span>{!s}</button>", { a: act, l: label, c: cls ? " " + cls : "", s: sub ? tpl("<small>{s}</small>", { s: sub }) : "" }); };
   var html = tpl("<div class='m-body cm'><h2>{n}</h2><p class='small muted cm-sub'>{wk} · {v}</p>", { n: c.name || "", wk: shortWeek(year, w), v: has ? E.fmt(cell.cents, { cur: cur(c) }) : "пусто" });
-  if (canMove) html += "<div class='cm-g'>" + item("next", "На следующую неделю", shortWeek(String(E.weekOfDate(next) ? E.weekOfDate(next).year : year), E.weekOfDate(next) ? E.weekOfDate(next).idx : w)) +
-    item("month", "Через месяц") + item("date", "На другую дату…") + "<div class='cm-date' hidden><input type='date' id='cmD' value='" + next + "'><button type='button' class='btn sm' data-cm='dateGo'>Перенести</button></div>" +
-    item("skip", "Не было", "убрать из этой недели") + "</div>";
-  html += "<div class='cm-g'>" + (has ? item("copy", "Копировать", E.fmt(Math.abs(cell.cents))) : "") + (clip ? item("paste", "Вставить " + clip.label, "сюда, в " + shortWeek(year, w)) : "") +
-    item("edit", "Формула и заметка…") + (entry ? item("clear", recCell ? "Вернуть регулярную" : "Удалить", recCell ? "регулярная: " + E.fmt(recCell.cents) : "", recCell ? "" : "danger") : "") + "</div></div>";
+  if (canMove) html += "<div class='cm-g'>" + item("next", "На следующую неделю", shortWeek(String(E.weekOfDate(next) ? E.weekOfDate(next).year : year), E.weekOfDate(next) ? E.weekOfDate(next).idx : w)) + // esc-ok: item() собирает через tpl(), next — дата ISO
+    item("month", "Через месяц") + item("date", "На другую дату…") + "<div class='cm-date' hidden><input type='date' id='cmD' value='" + next + "'><button type='button' class='btn sm' data-cm='dateGo'>Перенести</button></div>" + // esc-ok: item() собирает через tpl(), next — дата ISO
+    item("skip", "Не было", "убрать из этой недели") + "</div>"; // esc-ok: item() собирает через tpl(), next — дата ISO
+  html += "<div class='cm-g'>" + (has ? item("copy", "Копировать", E.fmt(Math.abs(cell.cents))) : "") + (clip ? item("paste", "Вставить " + clip.label, "сюда, в " + shortWeek(year, w)) : "") + // esc-ok: item() собирает через tpl(), next — дата ISO
+    item("edit", "Формула и заметка…") + (entry ? item("clear", recCell ? "Вернуть регулярную" : "Удалить", recCell ? "регулярная: " + E.fmt(recCell.cents) : "", recCell ? "" : "danger") : "") + "</div></div>"; // esc-ok: item() собирает через tpl(), next — дата ISO
   modal(html, function (m) {
     function moved(res) {
       if (!res) return; if (res.err) { toast(res.err); return; }

@@ -24,8 +24,7 @@
       var rd = myState && myState.recDraft, rdk = rd ? rd.key.split(":") : null;
       if (rd) todo.unshift({ k: "warn", ic: "✓", h: (rd.editing ? "Правка сверки за " : "Сверка за ") + shortWeek(rdk[0], Number(rdk[1])) + " не закончена", p: "Остатки в черновике — в бюджете их пока нет. Открой и нажми «Завершить» или удали черновик.", act: "recdraft", rw: { year: rdk[0], week: Number(rdk[1]) } });
       if (fw && fr.fact[fw.week] === null && !(rd && rd.key === fw.year + ":" + fw.week)) todo.push({ ic: "✓", h: "Сверка за " + shortWeek(fw.year, fw.week), p: missed > 1 && missed < 60 ? "Не сверено недель: " + missed + ". Хватит сверить последнюю." : "Впиши остатки — пара минут.", act: "recon", rw: fw });
-      else if (fw && fr.diff[fw.week] < state.settings.diffAlert) todo.push({ k: "warn", ic: "↗", h: "Расхождение " + eur(rnd(fr.diff[fw.week]), { dec: 0, plus: true }) + " за " + shortWeek(fw.year, fw.week),
-        p: "Денег меньше, чем по плану. Найди в выписке крупную трату и внеси её.", act: "recon", rw: fw });
+      // дело «Расхождение …» убрано: вывод уже разобран на шаге «Проверка», на Главной его всю неделю не держим
       var yrH = state.years[y], planEmpty = !(yrH.recurring || []).length && !Object.keys(yrH.entries || {}).some(function (k) { return Object.keys(yrH.entries[k]).length; });
       if (planEmpty) todo.unshift({ ic: "↻", h: "Заполнить план на " + y, p: "Начни с того, что повторяется: зарплата, аренда, подписки. Один раз — и суммы встанут во все недели.", act: "recurring" });
       var nLog = Us.toLogCount();
@@ -86,8 +85,6 @@
       if (!su || (su !== "forever" && su <= tNow)) todo.push({ ic: "⚙\uFE0E", h: "Настроить до конца · " + setupTodo.length + " " + plural(setupTodo.length, "пункт", "пункта", "пунктов"),
         p: sNames[0].charAt(0).toUpperCase() + sNames[0].slice(1) + ", " + sNames.slice(1).join(", ") + " — по минуте на каждый.", act: "setup", key: "setup" });
     }
-    var todoShown = ui.todoAll ? todo : todo.slice(0, 4);
-
     // неделя на карточке: можно листать ‹ ›
     var hw = Math.max(0, Math.min(59, w + (ui.homeWeekOff || 0)));
     if (hw !== w) {
@@ -100,58 +97,108 @@
       });
       items.sort(function (a, b) { return Math.abs(b.cell.cents) - Math.abs(a.cell.cents); });
     }
-    var qb = function (key, label) { return tpl("<button type='button' class='q-btn' data-explain='{k}' aria-label='{l}'>?</button>", { k: key, l: label }); };
+    // сверка — своя карточка; в списке «Кроме сверки» — остальные дела (до 3), полный список — «Все дела»
+    var REC_ACT = { recon: 1, recdraft: 1 };
+    var rest = todo.filter(function (x) { return !REC_ACT[x.act]; });
+    var todoShown = rest.slice(0, 3);
+    var TD_EMOJI = { shared: "🤝", tolog: "🧾", fx: "💱", fixfx: "💱", month: "📅", setup: "⚙️", year: "🗓️", tour: "👋", reminder: "⏰", install: "📲", backup: "💾" };
+    var tdEmoji = function (x) { return /в личном плане/.test(x.h) ? "🧾" : x.k === "warn" ? "⚠️" : TD_EMOJI[x.act] || "•"; };
 
-    var html = tpl("<div class='home{c}'>", { c: ui.homeSeen ? " static" : "" }); ui.homeSeen = true;
-    html += tpl("<header class='home-head'><div class='home-top'><div class='home-date'>{d}{s}</div>", { d: dateLine, s: ui.syncAt ? " · обновлено в " + ui.syncAt : "" }) +
-      "<div class='home-act'><button type='button' class='icon-btn sync' data-sync id='homeSync' aria-label='Обновить'><svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M20 11a8 8 0 1 0-2.3 5.7'/><path d='M20 4v7h-7'/></svg><i class='sync-dot' aria-hidden='true'></i></button>" +
+    // сумма: целая часть крупно, копейки и знак валюты — мельче и серым
+    var split = function (s) { var i = s.lastIndexOf(","); if (i < 0) i = s.search(/ ?[^\d\s ]+$/); return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i)]; };
+    var qb = function (key, label) { return tpl("<button type='button' class='q-btn hm-q' data-explain='{k}' aria-label='{l}'>?</button>", { k: key, l: label }); };
+
+    var html = tpl("<div class='home hm{c}'>", { c: ui.homeSeen ? " static" : "" }); ui.homeSeen = true;
+    html += tpl("<header class='home-head hm-head'><div class='home-top'><div class='hm-date'><div class='home-date'>{d}</div>{!s}</div>", {
+        d: dateLine.charAt(0).toUpperCase() + dateLine.slice(1), s: ui.syncAt ? tpl("<div class='hm-sync'><i aria-hidden='true'></i>обновлено в {t}</div>", { t: ui.syncAt }) : "" }) +
+      "<div class='home-act'><button type='button' class='icon-btn sync' data-sync id='homeSync' aria-label='Обновить'><svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'><path d='M20 11a8 8 0 1 0-2.3 5.7'/><path d='M20 4v7h-7'/></svg></button>" +
       "<a class='icon-btn' href='#settings' aria-label='Настройки'><svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/></svg></a></div></div>" +
       tpl("<h1>{g}{n}</h1></header>", { g: greeting(), n: name && !ro ? ", " + name : "" });
 
-    // главный блок
-    var ok = minV >= 0;
-    html += tpl("<section class='hero card'><div class='hero-main'><div class='hero-label'>В обращении на {to}{!qObr}</div>" +
-      "<button class='hero-value' data-ob='1' title='Из чего складывается'>{obr}</button>" +
-      "<div class='hero-status {st}'><span class='dot'></span>Самый низкий остаток — {min}</div>" +
-      "<div class='hero-min'>{minW}, если всё пойдёт по плану<br>{by} · <button class='linkish' data-ob='1'>из чего складывается</button></div></div>" +
-      "<div class='hero-side'><div class='hero-label'>Капитал на {to}{!qCap}</div><button type='button' class='hero-cap' data-capb='1' title='Из чего складывается'>{cap}</button>" +
-      "<div class='hero-dcap'>{!dcap} с начала {mon}</div><div class='hero-chart'>{!spark}</div></div></section>", {
-        qObr: qb("obr", "Что такое «в обращении»"), to: dayGen(wk.to), obr: eur(rnd(r.base[w]), { dec: 0 }), st: ok ? "good" : "bad", min: eur(rnd(minV), { dec: 0 }), minW: shortWeek(y, minW),
-        by: r.fact[w] === null ? (lastRec >= 0 ? "По сверке " + shortWeek(y, lastRec) : "По плану, сверок ещё не было") : "По сверке этой недели",
-        qCap: qb("cap", "Что такое капитал"), cap: eur(rnd(r.cap[w]), { dec: 0 }), dcap: trendHtml(dCap), mon: E.MONTHS_GEN[wk.month - 1], spark: spark(r.cap, w, y) });
+    // главный блок: в обращении, самая низкая точка — одной строкой, капитал
+    var obrS = split(eur(rnd(r.base[w]))), lowLine;
+    if (minV < 0) lowLine = tpl("<a class='hm-low bad' href='#year' data-go='year' data-gw='{gw}'>По плану {wk} будет минус: {v}. Можно сдвинуть крупную трату ›</a>", { gw: minW, wk: shortWeek(y, minW), v: eur(rnd(minV)) });
+    else lowLine = ""; // 14 дек: пока всё в порядке, блок молчит; строка — только если неделя по плану уходит в минус
+    var monNom = E.MONTHS[wk.month - 1];
+    html += tpl("<section class='card hm-hero' aria-label='Деньги'><span class='hm-wash' aria-hidden='true'></span>" +
+      "<div class='hm-lbl'>В обращении на {to}{!qObr}</div>" +
+      "<button type='button' class='hm-big num' data-ob='1' aria-label='Из чего складывается сумма в обращении'>{w0}<span class='c'>{w1}</span></button>" +
+      "{!low}" +
+      "<div class='hm-capital'><span class='hm-lbl'>Капитал</span><div class='hm-capl'><button type='button' class='hm-capv num' data-capb='1' aria-label='Из чего складывается капитал'>{cap}</button><span class='hm-capd'>{!dcap} за {mon}</span></div></div></section>", {
+        qObr: qb("obr", "Что такое «в обращении»"), to: dayGen(wk.to), w0: obrS[0], w1: obrS[1],
+        low: lowLine, cap: eur(rnd(r.cap[w])), mon: monNom, dcap: trendHtml(dCap) });
 
-    var hasCash = !!(state.cash && state.cash.pockets && state.cash.pockets.length) || !ro; // карточка налички есть всегда (пустая — «завести»)
-    html += tpl("<div class='home-grid hg{a}{b}'>", { a: ro ? " hg-notodo" : "", b: hasCash ? "" : " hg-nocash" });
-    // дела
-    // пункты «Что сделать» — обычный текст (h, p), экранируется здесь
-    if (!ro) html += tpl("<section class='card a-todo'><h2>Что сделать</h2>{!list}" +
-      "</section>", {
-        list: todo.length ? "<ul class='todo-list'>" + todoShown.map(function (x, j) {
-          return tpl("<li class='{k}'><button type='button' class='td-main' data-todo='{j}'><span class='ic' aria-hidden='true'>{ic}</span><span class='tx'><b>{h}</b><span>{p}</span></span><span class='arr' aria-hidden='true'>›</span></button><button type='button' class='td-hide' data-tdhide='{j}' aria-label='Скрыть «{h}»' title='Скрыть'>×</button></li>", { k: x.k || "", j: j, ic: x.ic, h: x.h, p: x.p });
-        }).join("") + "</ul>" + (todo.length > 4 ? tpl("<button type='button' class='btn ghost sm more' id='todoAll'>{t}</button>", { t: ui.todoAll ? "Свернуть" : "Ещё " + (todo.length - 4) }) : "")
-          : "<p class='all-good'><span class='ic'>✓</span>Всё сделано. Можно ничего не трогать до следующей недели.</p>" });
-
-    // сверки — своя карточка рядом с «Наличкой»: история и точность плана, а не дело (задача «Сверка за …» — в «Что сделать»)
+    html += "<div class='hm-grid'>";
+    // ---- сверка: черновик / пора сверить / всё сверено ----
+    var recState = null;
     if (!ro) {
-      var recLast = -1; for (var ri = w; ri >= 0; ri--) if (r.fact[ri] !== null) { recLast = ri; break; }
-      html += tpl("<section class='card a-recon'><div class='ar-head'><small>Сверки</small><b>{last}</b></div><div class='rc-row' role='link' tabindex='0' id='rcRow' aria-label='Открыть сверку'><span class='rc-l'>Сверки</span>{!cal}<span class='rc-go' aria-hidden='true'><svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 6l6 6-6 6'/></svg></span></div><div class='rc-mini-leg small' aria-hidden='true'><span><i class='rc p2'></i>больше плана</span><span><i class='rc n2'></i>меньше</span><span><i class='rc miss'></i>не было</span></div></section>", {
-        cal: reconCalendar(y, true),
-        last: recLast >= 0 ? "Последняя — " + shortWeek(y, recLast) + ", " + RS_TEXT[reconStatus(y, recLast, r)] : "Сверок ещё не было" });
+      var rdNow = myState && myState.recDraft, fw2 = finishedWeek(), fr2 = fw2 ? E.compute(state, fw2.year) : null;
+      if (rdNow) {
+        var rk = rdNow.key.split(":"), ry = rk[0], rwk = Number(rk[1]);
+        var accsAll = (myState.accounts || []).filter(function (a) { return !a.archived && a.kind !== "info" && E.accountActive(a, E.compute(myState, ry).weeks[rwk]); });
+        var typed = rdNow.typed || null, doneIds = accsAll.filter(function (a) { var v = typed ? typed["recForm:" + a.id] : undefined; return typed ? v !== undefined && String(v).trim() !== "" : true; });
+        var left = accsAll.filter(function (a) { return doneIds.indexOf(a) < 0; }).map(function (a) { return a.name; });
+        var at = rdNow.at ? new Date(rdNow.at) : null, atIso = at ? at.toISOString().slice(0, 10) : "";
+        var atTxt = at ? (atIso === E.todayISO() ? "сегодня" : dayGen(atIso)) + " в " + at.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
+        var nAll = accsAll.length || 1, nDone = doneIds.length;
+        recState = "draft";
+        html += tpl("<section class='card hm-rec' aria-labelledby='hmRecH'><h2 id='hmRecH'>{t} за {wk}</h2><p class='hm-sub'>{at}Черновик сохранён.</p>" +
+          "<div class='hm-row hm-prog-h'><span class='hm-lbl'>Вписано счетов</span><b class='num'>{d} из {n}</b></div>" +
+          "<div class='hm-prog' role='progressbar' aria-label='Вписано счетов' aria-valuemin='0' aria-valuemax='{n}' aria-valuenow='{d}'><span style='width:{pc}%'></span></div>" +
+          "<p class='hm-lbl hm-gap'>{left}</p><button type='button' class='btn primary hm-cta' data-rec='draft'>Продолжить сверку</button></section>", {
+            t: rdNow.editing ? "Правка сверки" : "Сверка", wk: shortWeek(ry, rwk), at: atTxt ? "Начата " + atTxt + ". " : "", d: nDone, n: accsAll.length, pc: (nDone / nAll * 100).toFixed(1),
+            left: left.length ? "Осталось " + (left.length > 3 ? left.slice(0, 3).join(", ") + " и ещё " + (left.length - 3) : left.slice(0, -1).join(", ") + (left.length > 1 ? " и " : "") + left[left.length - 1]) + "." : "Все счета вписаны — осталось проверить и завершить." });
+      } else {
+        var recLast = -1; for (var ri = w; ri >= 0; ri--) if (r.fact[ri] !== null) { recLast = ri; break; }
+        var need = fw2 && fr2.fact[fw2.week] === null;
+        var endW = need && String(fw2.year) === String(y) ? fw2.week : Math.max(recLast, Math.min(w, need ? w : w)), fromW = Math.max(0, endW - 15), sq = "";
+        for (var qi = fromW; qi <= endW; qi++) sq += rcCell(y, qi, r, false);
+        var foot, doneLine = null;
+        if (need) {
+          recState = "due";
+          // подпись про пропущенные недели убрана: кнопка поднимается, первый экран телефона не теряем
+          foot = "<div class='hm-gap'></div>" +
+            tpl("<button type='button' class='btn primary hm-cta' data-rec='due'>Сверить {wk}</button>", { wk: shortWeek(fw2.year, fw2.week) });
+        } else {
+          recState = "done";
+          var dd = fw2 ? fr2.diff[fw2.week] : null, nxt = E.addDays(wk.to, 1), nd = new Date(nxt + "T12:00:00");
+          var wd = nd.toLocaleDateString("ru-RU", { weekday: "long" }), prep = /^вт/.test(wd) ? "во " : "в ";
+          // после сверки — только факт, без советов: «7–13 декабря: −N € к плану»
+          doneLine = dd === null ? null : Math.abs(rnd(dd)) < 100 ? tpl("{wk}: сошлось с планом :)", { wk: shortWeek(fw2.year, fw2.week) }) :
+            tpl("{wk}: <b class='num {c}'>{v}</b> к плану", { wk: shortWeek(fw2.year, fw2.week), c: dd > 0 ? "pos" : "neg", v: eur(rnd(dd), { plus: true }) });
+          foot = tpl("<p class='hm-lbl hm-gap hm-last'>Следующая сверка — <span class='nw'>{p}{wd}, {day}.</span></p>", { p: prep, wd: wd, day: dayGen(nxt) });
+        }
+        // подпись под «Сверки»: после сверки — строка-факт (собрана tpl), иначе текст через esc()
+        var lastHtml = doneLine !== null ? doneLine : recLast >= 0 ? esc("Последняя — " + shortWeek(y, recLast) + ", " + RS_TEXT[reconStatus(y, recLast, r)] + ". Нажми на неделю, чтобы поправить.") : "Сверок ещё не было. Первая — это пара минут.";
+        html += tpl("<section class='card hm-rec' aria-labelledby='hmRecH'><div class='hm-row'><h2 id='hmRecH'>Сверки</h2><button type='button' class='linkish hm-all' data-rec='hist'>Все сверки</button></div>" +
+          "<p class='hm-sub'>{!last}</p><div class='hm-sq' style='--n:{n}'>{!sq}</div><div class='hm-cap hm-row'><span>{from}</span><span>{to}</span></div>" +
+          "<div class='hm-legend'><span><i class='rc p3'></i>больше плана</span><span><i class='rc z'></i>по плану</span><span><i class='rc n2'></i>меньше</span><span><i class='rc miss'></i>не было</span></div>{!foot}</section>", {
+            last: lastHtml,
+            sq: sq, n: endW - fromW + 1, from: E.MONTHS[r.weeks[fromW].month - 1], to: shortWeek(y, endW), foot: foot });
+      }
+      // ---- остальные дела ----
+      if (rest.length) {
+        html += tpl("<section class='hm-todo' aria-labelledby='hmTodoH'><h2 id='hmTodoH' class='hm-todo-h'>{t}</h2><ul class='hm-tl'>{!li}</ul>{!all}</section>", {
+          t: recState === "draft" ? "Пока сверка не закончена" : "Кроме сверки",
+          li: todoShown.map(function (x, j) { return tpl("<li class='{k}'><button type='button' data-todo='{j}'><span class='e' aria-hidden='true'>{e}</span><span>{h}</span></button></li>", { k: x.k || "", j: j, e: tdEmoji(x), h: x.h }); }).join(""),
+          all: todo.length > todoShown.length ? tpl("<button type='button' class='btn hm-allbtn' id='todoAll'>Все дела · {n} ›</button>", { n: todo.length }) : "" });
+      } else if (recState === "done") html += "<p class='hm-ok hm-lbl'>Всё сделано. Можно ничего не трогать до следующей недели.</p>";
     }
 
     // наличка: карманы и вход в историю
     var cs = state.cash;
     if (cs && cs.pockets && cs.pockets.length) {
       var cb = K.balances(cs, Cash.cashLines()), cps = cs.pockets.filter(function (p) { return !p.archived; }).sort(function (a, b) { return a.sort - b.sort; });
-      html += tpl("<a class='card a-cash' href='#cash'><span class='cc-tx'><span class='cc-sum'><small>Наличка</small><b>{tot}</b></span><span class='small muted cc-line'>{line}</span>" +
-        "<span class='cc-tiles'>{!tiles}</span><span class='cc-more'>История и карманы ›</span></span><span class='arr'>›</span></a>", {
-          tot: eur(Cash.cashEurTotal(), { dec: 0 }),
+      var cTot = split(eur(Cash.cashEurTotal()));
+      html += tpl("<a class='card a-cash hm-cash' href='#cash'><span class='hm-row'><h2>Наличка</h2><span class='hm-mid num'>{t0}<span class='c'>{t1}</span></span></span><span class='sr-only'>{line}</span>" +
+        "<span class='hm-tiles'>{!tiles}</span><span class='hm-more'>История и карманы ›</span></a>", {
+          t0: cTot[0], t1: cTot[1],
           line: cps.slice(0, 3).map(function (p) { return p.name + ": " + E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id), dec: 0 }); }).join(" · ") + (cps.length > 3 ? " · ещё " + (cps.length - 3) : ""),
-          tiles: cps.slice(0, 4).map(function (p) { return tpl("<span class='cc-tile'><small>{n}</small><b>{v}</b></span>", { n: p.name, v: E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id), dec: 0 }) }); }).join("") });
+          tiles: cps.slice(0, 4).map(function (p) { return tpl("<span class='hm-tile'><small>{n}</small><b class='num'>{v}</b></span>", { n: p.name, v: E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id) }) }); }).join("") });
     } else if (!ro) {
       // учёт налички ещё не начат — вход в раздел, иначе его не найти
-      html += "<a class='card a-cash a-cash-new' href='#cash'><span class='cc-tx'><span class='cc-sum'><small>Наличка</small><b class='cc-new'>Завести кошелёк и конверты</b></span>" +
-        "<span class='small muted cc-line'>Сколько где лежит наличными — минута, чтобы начать</span><span class='cc-more'>Начать ›</span></span><span class='arr'>›</span></a>";
+      html += "<a class='card a-cash a-cash-new hm-cash' href='#cash'><h2>Наличка</h2><span class='hm-sub'>Сколько где лежит наличными — минута, чтобы начать.</span>" +
+        "<span class='hm-more'>Завести кошелёк и конверты ›</span></a>";
     }
 
     // последнее внесённое — вход в «История записей» с Главной (иначе его не найти)
@@ -161,26 +208,25 @@
       Object.keys(state.years).forEach(function (yy) { (state.years[yy].log || []).forEach(function (l) { all.push(l); }); });
       if (!all.length) return "<a class='wk-log' href='#log'><span class='muted'>История записей</span><span class='wk-log-all'>все ›</span></a>";
       var l = all.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); })[0], c = state.categories.find(function (x) { return x.id === l.cat; });
-      return tpl("<a class='wk-log' href='#log'><span><span class='muted'>Внесла {d}:</span> {n} <b class='wk-log-v'>{v}</b></span><span class='wk-log-all'>все ›</span></a>", {
-        n: l.note || (c ? c.name : ""), v: eur(Math.abs(l.cents), { dec: Math.abs(l.cents) % 100 ? 2 : 0 }), d: l.date === E.todayISO() ? "сегодня" : dayGen(l.date) });
+      return tpl("<a class='wk-log' href='#log'><span><span class='muted'>Внесла {d}:</span> {n} <b class='wk-log-v num'>{v}</b></span><span class='wk-log-all'>все ›</span></a>", {
+        n: l.note || (c ? c.name : ""), v: eur(Math.abs(l.cents)), d: l.date === E.todayISO() ? "сегодня" : dayGen(l.date) });
     }
     // неделя
     var open = !!ui.homeWeekOpen, shown = open ? items : items.slice(0, 5);
-    html += tpl("<section class='card a-week'><div class='wk-head'><button type='button' class='round-btn' data-hw='-1' aria-label='Предыдущая неделя'>‹</button>" +
-      "<div class='wk-title'><h2>Неделя {wk}</h2><div class='small muted'>{sum}</div></div><button type='button' class='round-btn' data-hw='1' aria-label='Следующая неделя'>›</button></div>{!list}{!more}{!last}</section>", {
-        wk: shortWeek(y, hw), last: lastLoggedHtml(), sum: [tin ? "доходы " + eur(tin, { dec: 0 }) : "", tout ? "расходы " + eur(-tout, { dec: 0 }) : ""].filter(Boolean).join(" · "),
+    html += tpl("<section class='card a-week hm-week'><div class='wk-head'><button type='button' class='round-btn' data-hw='-1' aria-label='Предыдущая неделя'>‹</button>" +
+      "<div class='wk-title'><h2>План на {wk}</h2><div class='hm-sub'>{!sum}</div></div><button type='button' class='round-btn' data-hw='1' aria-label='Следующая неделя'>›</button></div>{!list}{!more}{!last}</section>", {
+        wk: shortWeek(y, hw), last: lastLoggedHtml(), sum: [tin ? tpl("доходы <span class='num pos'>{v}</span>", { v: eur(tin) }) : "", tout ? tpl("расходы <span class='num'>{v}</span>", { v: eur(-tout) }) : ""].filter(Boolean).join(", "),
         list: items.length ? "<ul class='plan-list'>" + shown.map(function (x) {
-          return tpl("<li><span class='name'>{n}</span><span class='val {c}'>{v}</span></li>", { n: x.c.name, c: tone(x.cell.cents), v: E.fmt(x.cell.cents, { cur: cur(x.c), dec: 0 }) });
+          return tpl("<li><span class='name'>{n}</span><span class='val num {c}'>{v}</span></li>", { n: x.c.name, c: tone(x.cell.cents), v: E.fmt(x.cell.cents, { cur: cur(x.c), plus: x.cell.cents > 0 }) });
         }).join("") + "</ul>" : "<p class='empty'>На эту неделю ничего не запланировано.</p>",
-        more: items.length > 5 && !open ? tpl("<button type='button' class='btn ghost sm more' id='hwMore'>Ещё {n} · показать всю неделю</button>", { n: items.length - 5 }) : "" });
+        more: items.length > 5 && !open ? tpl("<button type='button' class='linkish hm-wmore' id='hwMore'>Ещё {n} — показать всю неделю</button>", { n: items.length - 5 }) : "" });
 
     // месяц
     var monthName = E.MONTHS[wk.month - 1];
-    html += tpl("<section class='card a-month'><div class='row'><h2 style='margin:0'>{m}</h2><span class='spacer'></span><span class='small muted'>неделя {wim} из 5</span></div>" +
-      "<div class='month-bar' aria-hidden='true'>{!bar}</div><div class='kv'><span>Доходы</span><b class='pos'>{inc}</b></div><div class='kv'><span>Расходы</span><b>{tot}</b></div>" +
-      "<div class='kv'><span>Переводы в накопления</span><b>{sav}</b></div><button class='btn ghost sm more' data-go='year'>весь год ›</button></section>", {
-        m: monthName[0].toUpperCase() + monthName.slice(1), wim: wk.wim, inc: eur(rnd(mon.income), { dec: 0 }), tot: eur(rnd(mon.total), { dec: 0 }), sav: eur(rnd(mon.saved), { dec: 0 }),
-        bar: [1, 2, 3, 4, 5].map(function (n) { return tpl("<span class='{c}'></span>", { c: n < wk.wim ? "past" : n === wk.wim ? "now" : "" }); }).join("") });
+    html += tpl("<button type='button' class='card a-month hm-month' data-go='year' aria-label='{m}: доходы {inc}, расходы {tot}, в накопления {sav}. Открыть год'><span class='hm-row'><h2>{m}</h2><span class='hm-sub'>неделя {wim} из 5 · год ›</span></span>" +
+      "<span class='hm-mbar' aria-hidden='true'>{!bar}</span><span class='hm-m3'><span><small>Доходы</small><b class='num pos'>{inc}</b></span><span><small>Расходы</small><b class='num'>{tot}</b></span><span><small>В накопления</small><b class='num'>{sav}</b></span></span></button>", {
+        m: monthName[0].toUpperCase() + monthName.slice(1), wim: wk.wim, inc: eur(rnd(mon.income)), tot: eur(rnd(mon.total)), sav: eur(rnd(mon.saved)),
+        bar: [1, 2, 3, 4, 5].map(function (n) { return tpl("<i class='{c}'></i>", { c: n < wk.wim ? "past" : n === wk.wim ? "now" : "" }); }).join("") });
     html += "</div>";
 
     html += "<p class='home-help small muted'>Впервые здесь или что-то непонятно? <a href='#help'>Как это работает</a></p></div>";
@@ -201,16 +247,25 @@
       });
     }
     $main.querySelectorAll("[data-go]").forEach(function (el) { el.onclick = function () { ui.year = y; ui.week = el.dataset.gw ? Number(el.dataset.gw) : w; go("#" + el.dataset.go); }; });
-    $main.querySelectorAll("[data-tdhide]").forEach(function (b) {
-      b.onclick = function (e) {
-        e.stopPropagation();
-        var x = todoShown[Number(b.dataset.tdhide)], forever = /:/.test(x.key);
-        state.settings.todoHidden = state.settings.todoHidden || {};
-        state.settings.todoHidden[x.key] = forever ? "forever" : E.addDays(E.todayISO(), 7);
-        changed(false, "Пункт скрыт"); toast(forever ? "Скрыто" : "Скрыто на неделю");
-      };
-    });
-    var ta = $main.querySelector("#todoAll"); if (ta) ta.onclick = function () { ui.todoAll = !ui.todoAll; render(); };
+    // «Все дела»: полный список; скрыть (×) можно только курс и итог месяца — сверка и долг уходят сами
+    function hideTodo(x) {
+      var forever = /:/.test(x.key);
+      state.settings.todoHidden = state.settings.todoHidden || {};
+      state.settings.todoHidden[x.key] = forever ? "forever" : E.addDays(E.todayISO(), 7);
+      changed(false, "Пункт скрыт"); toast(forever ? "Скрыто" : "Скрыто на неделю");
+    }
+    function allTodoModal() {
+      modal(tpl("<div class='m-body hm-alltd'><h2>Все дела</h2><ul class='todo-list'>{!list}</ul></div>", {
+        list: todo.map(function (x, j) {
+          return tpl("<li class='{k}'><button type='button' class='td-main' data-ta='{j}'><span class='tx'><b>{h}</b><span>{p}</span></span><span class='arr' aria-hidden='true'>›</span></button>{!x}</li>", {
+            k: x.k || "", j: j, h: x.h, p: x.p || "",
+            x: x.act === "fx" || x.act === "month" ? tpl("<button type='button' class='td-x' data-tah='{j}' aria-label='Скрыть «{h}»'>×</button>", { j: j, h: x.h }) : "" });
+        }).join("") }), function (m) {
+        m.querySelectorAll("[data-ta]").forEach(function (el) { el.onclick = function () { closeModal(); runTodo(todo[Number(el.dataset.ta)]); }; });
+        m.querySelectorAll("[data-tah]").forEach(function (el) { el.onclick = function (e) { e.stopPropagation(); closeModal(); hideTodo(todo[Number(el.dataset.tah)]); }; });
+      });
+    }
+    var ta = $main.querySelector("#todoAll"); if (ta) ta.onclick = allTodoModal;
     function setupModal() {
       modal(tpl("<div class='m-body'><h2>Настроить до конца</h2><ul class='todo-list'>{!list}</ul></div>", {
         list: setupTodo.map(function (x, j) { return tpl("<li><button type='button' class='td-main' data-su='{j}'><span class='ic' aria-hidden='true'>{ic}</span><span class='tx'><b>{h}</b><span>{p}</span></span><span class='arr' aria-hidden='true'>›</span></button></li>", { j: j, ic: x.ic, h: x.h, p: x.p }); }).join("") }), function (m) {
@@ -235,11 +290,19 @@
         ui.year = y; ui.week = w; go("#" + a);
     }
     var hs = $main.querySelector("#homeSync"); if (hs) hs.onclick = refreshAll;
-    // вся строка — в Сверку текущей недели (кубики здесь только показывают, в старые сверки не уводят)
-    // вся карточка «Сверки» ведёт в сверку (как «Наличка»); с клавиатуры — строка с квадратами (role=link)
-    var rr = $main.querySelector("#rcRow"), rcCard = $main.querySelector(".a-recon"), openRec = function () { ui.recWeek = null; ui.recStep = null; go("#recon"); };
-    if (rcCard) rcCard.onclick = openRec;
-    if (rr) rr.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRec(); } };
+    // карточка сверки: кнопка, «Все сверки», нажатие на неделю — открыть её сверку
+    $main.querySelectorAll("[data-rec]").forEach(function (el) {
+      el.onclick = function () {
+        var k = el.dataset.rec;
+        if (k === "draft") { var d = todo.find(function (x) { return x.act === "recdraft"; }); if (d) return runTodo(d); ui.recWeek = null; ui.recStep = null; return go("#recon"); }
+        if (k === "due") { var fwd = finishedWeek(); ui.recWeek = fwd || { year: y, week: w }; ui.recStep = null; return go("#recon"); }
+        ui.recWeek = null; ui.recStep = 3; go("#recon");
+      };
+    });
+    $main.querySelectorAll(".hm-sq .rc[data-rw]").forEach(function (el) {
+      if (el.classList.contains("future")) return;
+      el.onclick = function () { ui.recWeek = { year: y, week: Number(el.dataset.rw) }; ui.recStep = null; go("#recon"); };
+    });
     $main.querySelectorAll("[data-q]").forEach(function (el) {
       el.onclick = function () {
         var q = el.dataset.q; ui.year = y; ui.week = w;
@@ -254,20 +317,6 @@
     $main.querySelectorAll("[data-capb]").forEach(function (b) { b.onclick = function () { Us.capBreakdown(y, w); }; });
     if (!ro && !state.settings.tourDone && !ui.tourShown) { ui.tourShown = true; setTimeout(function () { Help.showTour(0); }, 350); }
   };
-
-  // капитал за год: линия по неделям, прошлое — сплошной, план — пунктиром
-  function spark(vals, now, y) {
-    var W = 320, H = 84, lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), span = hi - lo || 1;
-    var X = function (i) { return (i / 59) * W; }, Y = function (v) { return 6 + (H - 12) * (1 - (v - lo) / span); };
-    var pts = vals.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); });
-    var past = "M" + pts.slice(0, now + 1).join("L"), fut = "M" + pts.slice(now).join("L");
-    var area = past + "L" + X(now).toFixed(1) + "," + H + "L0," + H + "Z";
-    return tpl("<svg viewBox='0 0 {W} {H}' preserveAspectRatio='none' class='spark' role='img' aria-label='Капитал за {y}'>" +
-      "<path d='{area}' fill='var(--accent)' opacity='.1'/><path d='{fut}' fill='none' stroke='var(--accent)' stroke-width='1.6' stroke-dasharray='3 4' opacity='.55' vector-effect='non-scaling-stroke'/>" +
-      "<path d='{past}' fill='none' stroke='var(--accent)' stroke-width='2' vector-effect='non-scaling-stroke' stroke-linejoin='round'/></svg>" +
-      "<span class='spark-dot' style='left:{l}%;top:{t}%'></span><div class='spark-axis'><span>янв</span><span>сейчас — дальше план</span><span>дек</span></div>", {
-        W: W, H: H, y: y, area: area, fut: fut, past: past, l: (now / 59 * 100).toFixed(2), t: (Y(vals[now]) / H * 100).toFixed(2) });
-  }
 
 
   // ===== КАЛЕНДАРЬ СВЕРОК =====

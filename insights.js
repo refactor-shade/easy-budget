@@ -310,8 +310,8 @@
     var diffs = Object.keys(cb).filter(function (c) { return c !== "Сводные суммы" && c !== "Прочее"; }).map(function (c) { return { c: c, a: ca[c] || 0, b: cb[c] }; });
     var down = diffs.filter(function (x) { return x.b - x.a >= 30000 && (x.b - x.a) / x.b >= 0.2; }).sort(function (p, q) { return (q.b - q.a) - (p.b - p.a); }).slice(0, 2);
     var up = diffs.filter(function (x) { return x.a - x.b >= 30000 && (x.a - x.b) / x.b >= 0.2; }).sort(function (p, q) { return (q.a - q.b) - (p.a - p.b); }).slice(0, 2);
-    if (down.length) good.push({ id: "cdown", ic: "↘", rank: 4, h: list(down.map(function (x) { return x.c; })) + ": меньше, чем в " + py, p: down.map(function (x) { return x.c + " " + eur(x.b) + " → " + eur(x.a); }).join(" · ") + "." });
-    if (up.length) improve.push({ id: "cup", ic: "↗", rank: 4, h: list(up.map(function (x) { return x.c; })) + ": больше, чем в " + py, p: up.map(function (x) { return x.c + " " + eur(x.b) + " → " + eur(x.a); }).join(" · ") + ". Если это осознанный выбор — всё хорошо." });
+    if (down.length) good.push({ id: "cdown", ic: "↘", rank: 4, h: list(down.map(function (x, i) { return i ? x.c.toLowerCase() : x.c; })) + ": меньше, чем в " + py, p: down.map(function (x) { return x.c + " " + eur(x.b) + " → " + eur(x.a); }).join(" · ") + "." });
+    if (up.length) improve.push({ id: "cup", ic: "↗", rank: 4, h: list(up.map(function (x, i) { return i ? x.c.toLowerCase() : x.c; })) + ": больше, чем в " + py, p: up.map(function (x) { return x.c + " " + eur(x.b) + " → " + eur(x.a); }).join(" · ") + ". Если это осознанный выбор — всё хорошо." });
     // деление по договорённости: пополам — дом, еда, развлечения, путешествия (ребёнок не проверяем)
     var from90 = new Date(Date.parse(today) - 90 * 864e5).toISOString().slice(0, 10);
     var odd = ex.filter(function (e) { return e.kind === "expense" && e.date >= from90 && e.cost > 0 && HALF.indexOf(catOf(e)) >= 0 && Math.abs(e.share / e.cost - 0.5) > 0.02; });

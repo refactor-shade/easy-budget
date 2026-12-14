@@ -1,7 +1,8 @@
 /* Easy Budget — офлайн-кэш оболочки приложения. Данные идут в облако напрямую, не кэшируются здесь. */
-var CACHE = "easy-budget-v22";
+var CACHE = "easy-budget-v24";
 var SHELL = ["./", "index.html", "styles.css", "config.js", "engine.js", "shared.js", "cash.js", "importer.js", "backup.js", "charts.js", "insights.js", "fx.js", "sheetmodel.js", "store.js", "push.js", "ui/core.js", "ui/plus.js", "ui/home.js", "ui/cash.js", "ui/shared.js", "ui/help.js", "ui/plan.js", "ui/analysis.js", "ui/settings.js", "app.js",
-  "vendor/supabase.min.js", "vendor/xlsx.full.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
+  "vendor/supabase.min.js", "vendor/xlsx.full.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png",
+  "fonts/alegreya-latin.woff2", "fonts/alegreya-cyrillic.woff2", "fonts/onest-latin.woff2", "fonts/onest-cyrillic.woff2", "fonts/manrope-latin.woff2", "fonts/manrope-cyrillic.woff2"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) { return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));

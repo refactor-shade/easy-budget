@@ -196,7 +196,7 @@
     m.querySelectorAll("[data-pt]").forEach(function (b) { b.classList.toggle("on", b.dataset.pt === plusUi.tab); b.setAttribute("aria-selected", b.dataset.pt === plusUi.tab ? "true" : "false"); });
     var tab = plusUi.tab, ex = { spend: "шопинг 89 вчера", income: "бонус 1200 в пятницу", shared: "ужин 60 пополам, " + (sh && sh.partner ? sh.partner.name : "Саша") + " платила", cash: "кофе 4,5 из кошелька" }[tab];
     var body = m.querySelector("#plusBody");
-    body.innerHTML = tpl("<label class='plus-lbl' for='plusQ'>Опиши в свободном формате</label><input id='plusQ' class='plus-q' autocomplete='off' placeholder='например: {ex}' value='{text}'>" +
+    body.innerHTML = tpl("<label class='plus-lbl' for='plusQ'>Опиши в свободном формате</label><div class='plus-qw'><input id='plusQ' class='plus-q' autocomplete='off' placeholder='например: {ex}' value='{text}'><span class='plus-amt' id='plusAmt' aria-live='polite'></span></div>" +
       "<div class='plus-chips' id='plusChips'></div><div id='plusWhere'></div><button type='button' class='btn primary plus-go' id='plusGo'>Записать</button>{!foot}", {
         ex: ex, text: plusUi.text,
         foot: tab === "cash" && Cash.cashState().since ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button><a class='plus-more' href='#cash'>История и карманы ›</a></div>" : tab !== "cash" ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button>" + (tab === "shared" ? "<a class='plus-more' href='#shared'>Лента общих ›</a>" : "<a class='plus-more' href='#log'>История записей ›</a>") + "</div>" : "<a class='plus-more' href='#cash'>История и карманы ›</a>" });
@@ -322,6 +322,7 @@
     var pastOnly = md.tab === "shared" || md.tab === "cash", otherYear = md.date.slice(0, 4) !== E.todayISO().slice(0, 4);
     var dateLbl = md.date === E.todayISO() ? "сегодня" : md.date === E.addDays(E.todayISO(), -1) ? "вчера" : new Date(md.date + "T12:00:00").toLocaleDateString("ru-RU", otherYear ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }).replace(/\s*г\.$/, "");
     var dateChip = plusChip(dateLbl + " ▾", md.date === E.todayISO() ? "soft" : otherYear || (pastOnly && md.date > E.todayISO()) ? "ask" : "", tpl("<input type='date' data-o='date' value='{d}'{!mx}>", { d: md.date, mx: pastOnly ? tpl(" max='{t}'", { t: E.todayISO() }) : "" }));
+    var amtEl = m.querySelector("#plusAmt"); if (amtEl) { amtEl.textContent = ""; amtEl.className = "plus-amt"; }
     if (!plusUi.text.trim()) { chips.innerHTML = ""; where.innerHTML = ""; return; }
     if (md.tab === "spend" || md.tab === "income") {
       html += plusChip(md.cents ? (md.tab === "income" ? "+" : "−") + E.fmt(md.cents, { cur: "€" }) : "сумма?", "strong" + (md.cents ? "" : " miss"));
@@ -428,6 +429,9 @@
       }
     }
     chips.innerHTML = html;
+    // сумма — справа в самом поле (v4), а не отдельным чипом; «сумма?» — коралловой плашкой там же
+    var sc = chips.querySelector(".pchip.strong");
+    if (sc && amtEl) { amtEl.textContent = sc.textContent.replace(/^−/, ""); amtEl.classList.toggle("miss", sc.classList.contains("miss")); sc.remove(); }
     where.innerHTML = wh ? tpl("<div class='plus-where'><div class='pw-h'>Куда запишется</div>{!wh}</div>", { wh: wh }) : "";
     where.querySelectorAll("[data-swk]").forEach(function (b) { b.onclick = function () { plusUi.over[b.dataset.swk] = b.dataset.swv; drawParsed(m); }; });
     chips.querySelectorAll("[data-o]").forEach(function (el) {

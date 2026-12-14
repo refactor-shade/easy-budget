@@ -448,6 +448,15 @@
         "<div><span>разница<button type='button' class='q-btn' data-explain='diff' aria-label='Что такое разница'>?</button></span><b class='{cls}'>{d}</b></div></div>", {
           f: f === null ? "—" : eur(rnd(f), { dec: 0 }), c: eur(rnd(calc), { dec: 0 }), cls: d === null ? "" : d < lim ? "neg" : d >= 0 ? "pos" : "", d: d === null ? "—" : eur(rnd(d), { dec: 0, plus: true }) });
     }
+    // v4: разница крупно, под ней — что это значит, и пара «на счетах / по плану» (Recon2/3 V4)
+    function diffHero(f, calc, d, top, lead, extra) {
+      var ok = d !== null && d >= lim && d <= -lim;
+      return tpl("<section class='card rs-hero'>{!top}<div class='rs-row'><p class='rs-big num {c}'>{dv}</p><p class='rs-st'>{st}<button type='button' class='q-btn hm-q' data-explain='diff' aria-label='Что такое разница'>?</button></p></div>{!lead}" +
+        "<div class='rs-pair'><div><span>на счетах</span><b class='num'>{f}</b></div><div><span>по плану</span><b class='num'>{cv}</b></div></div>{!extra}</section>", {
+          top: top || "", c: d === null ? "" : d < lim ? "neg" : d > 0 ? "pos" : "", dv: d === null ? "—" : eur(rnd(d), { plus: true }),
+          st: d === null ? "остатков ещё нет" : ok ? "в пределах " + eur(rnd(-lim), { dec: 0 }) : d > 0 ? "больше плана" : "меньше плана",
+          lead: lead ? tpl("<p class='rs-lead2'>{l}</p>", { l: lead }) : "", f: f === null ? "—" : eur(rnd(f)), cv: eur(rnd(calc)), extra: extra || "" });
+    }
     // остатки по счетам выбранной недели: было (прошлая сверка) → стало
     function balancesHtml() {
       var rows = "", tot = 0, totWas = 0, wasOk = true;
@@ -456,11 +465,11 @@
         var was = lastKnown(a.id), cf = a.kind === "cash_flow" && E.accountActive(a, wk), ac = E.accCur(a) === "RUB" ? "₽" : E.accCur(a) === "USD" ? "$" : undefined;
         if (cf) { tot += E.accToEur(state, a, e.cents); if (was === null) wasOk = false; else totWas += E.accToEur(state, a, was); }
         rows += tpl("<tr{!m}><td>{n}</td><td class='n'>{was}</td><td class='n'><b>{now}</b></td><td class='n {c}'>{d}</td></tr>", {
-          m: cf ? "" : " class='muted'", n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), was: was === null ? "—" : E.fmt(was, { dec: 0, cur: ac }), now: E.fmt(e.cents, { dec: 0, cur: ac }),
-          c: was === null ? "" : tone(e.cents - was), d: was === null ? "" : E.fmt(e.cents - was, { dec: 0, plus: true, cur: ac }) });
+          m: cf ? "" : " class='muted'", n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), was: was === null ? "—" : E.fmt(was, { cur: ac }), now: E.fmt(e.cents, { cur: ac }),
+          c: was === null ? "" : tone(e.cents - was), d: was === null || e.cents === was ? "" : E.fmt(e.cents - was, { plus: true, cur: ac }) });
       });
       rows += tpl("<tr class='rs-tot'><td>в обращении, €</td><td class='n'>{was}</td><td class='n'><b>{now}</b></td><td class='n {c}'>{d}</td></tr>", {
-        was: wasOk ? E.fmt(rnd(totWas), { dec: 0 }) : "—", now: E.fmt(rnd(tot), { dec: 0 }), c: wasOk ? tone(rnd(tot - totWas)) : "", d: wasOk ? E.fmt(rnd(tot - totWas), { dec: 0, plus: true }) : "" });
+        was: wasOk ? E.fmt(rnd(totWas), {}) : "—", now: E.fmt(rnd(tot), {}), c: wasOk ? tone(rnd(tot - totWas)) : "", d: wasOk ? E.fmt(rnd(tot - totWas), { plus: true }) : "" });
       // накопления и инвестиции: «было» — расчёт на конец прошлой недели (прошлая сверка + переводы по плану)
       var savKeys = E.CAPITAL_ROWS.filter(function (cr) { return srec[cr.key] !== undefined; });
       if (savKeys.length) rows += "<tr class='rs-grp'><td colspan='4'>Накопления и инвестиции</td></tr>";
@@ -468,13 +477,13 @@
         var was = w > 0 ? r.rows[cr.key][w - 1] : (r.start ? r.start[cr.key] : null), now = srec[cr.key];
         was = was === undefined ? null : Math.round(was);
         rows += tpl("<tr><td>{n}</td><td class='n'>{was}</td><td class='n'><b>{now}</b></td><td class='n {c}'>{d}</td></tr>", {
-          n: cr.name, was: was === null ? "—" : E.fmt(was, { dec: 0 }), now: E.fmt(now, { dec: 0 }), c: was === null ? "" : tone(now - was), d: was === null ? "" : E.fmt(now - was, { dec: 0, plus: true }) });
+          n: cr.name, was: was === null ? "—" : E.fmt(was, {}), now: E.fmt(now, {}), c: was === null ? "" : tone(now - was), d: was === null ? "" : E.fmt(now - was, { plus: true }) });
       });
-      return tpl("<details class='rs-bal'{!o}><summary>Остатки по счетам</summary><div class='tbl-wrap'><table class='t'><thead><tr><th>Счёт</th><th class='n'>было</th><th class='n'>стало</th><th class='n'>±</th></tr></thead><tbody>{!rows}</tbody></table></div></details>", { o: ui.recBalOpen ? " open" : "", rows: rows });
+      return tpl("<div class='tbl-wrap rs-baltbl'><table class='t'><thead><tr><th>Счёт</th><th class='n'>было</th><th class='n'>стало</th><th class='n'>±</th></tr></thead><tbody>{!rows}</tbody></table></div>", { rows: rows });
     }
     var back = backHref("recon", "home"), realY = myState.years[y] || {}, realR = inDraft() ? E.compute(myState, y) : r;
     var html = tpl("<div class='rs'><div class='rc-top'><a class='back-link' href='{href}'>‹ {label}</a>{!hist}</div>" +
-      "<div class='rc-title'><h1>Сверка за {wk}</h1><select id='recW' class='rc-wsel' aria-label='Другая неделя'>{!wopts}</select></div><ol class='rs-steps'>{!steps}</ol>{!draft}", {
+      "<div class='rc-title'><h1>Сверка</h1><label class='rc-wpick'><span>за {wk} ▾</span><select id='recW' class='rc-wsel' aria-label='Другая неделя'>{!wopts}</select></label></div><ol class='rs-steps'>{!steps}</ol>{!draft}", {
         href: back[0], label: back[1], wk: shortWeek(y, w),
         hist: step !== 3 && !draft ? "<button type='button' class='linkish' data-step='3'>История сверок ›</button>" : "",
         // ✓ — только сверки, которые уже в бюджете; внутри сверки state — черновик, поэтому смотрим в myState
@@ -484,8 +493,8 @@
           return tpl("<li><button type='button' class='rs-step{c}' data-step='{n}'{!dis}{!cur}><span class='rs-n'>{n}</span>{l}</button></li>", {
             c: s[0] === step ? " on" : s[0] < step ? " done" : "", n: s[0], l: s[1], dis: can ? "" : " disabled", cur: s[0] === step ? " aria-current='step'" : "" });
         }).join(""),
-        draft: draft ? tpl("<div class='rc-draft small'><span>{t} после «Завершить».</span><button type='button' class='linkish' id='recDrop'>{b}</button></div>", {
-          t: editing ? "Правка сверки — сохранится" : "Черновик — в бюджет попадёт", b: editing ? "Не сохранять правку" : "Удалить черновик" }) : "" });
+        draft: draft ? tpl("<div class='rc-draft'><span class='rc-dd' aria-hidden='true'></span><span class='rc-dt'><b>{t}</b><small>{s}</small></span><button type='button' class='btn sm' id='recDrop'>{b}</button></div>", {
+          t: editing ? "Правка сверки" : "Черновик", s: editing ? "сохранится после «Завершить»" : "в бюджете — после «Завершить»", b: editing ? "Не сохранять" : "Удалить" }) : "" });
 
     // ---- шаг 1: остатки ----
     if (step === 1) {
@@ -511,11 +520,11 @@
         return tpl("<div class='rcl-row{info}'><label for='rf_{id}' class='rc-name'><b>{n}{cur}</b><small>{!was}{sub}{!cash}</small></label>" +
           "<span class='rc-inp'><span class='rc-ops'><button type='button' class='rc-sign' data-op='-' aria-label='Вставить «−» в сумму'{!dis}>−</button><button type='button' class='rc-sign' data-op='+' aria-label='Вставить «+» в сумму'{!dis}>+</button></span>" +
           "<input id='rf_{id}' type='text' inputmode='decimal' name='{id}' value='{v}' placeholder=''{!dis}{!srcAttr}></span></div>", {
-            info: a.kind === "info" ? " info" : "", id: a.id, n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), cur: acur && a.name.indexOf(acur) < 0 ? " " + acur : "", sub: sub, dis: dis, srcAttr: srcAttr,
+            info: a.kind === "info" ? " info" : "", id: a.id, n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), cur: acur && a.name.indexOf(acur) < 0 ? "\u00a0" + acur : "", sub: sub, dis: dis, srcAttr: srcAttr,
             v: synced ? centsStr(src.cents) + rest : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
             was: wasBtn,
-            cash: isCash ? tpl("{sep}<button type='button' class='linkish' data-cashfill='{id}'>в «Наличке» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, sum: E.fmt(Cash.cashEurTotal(), { dec: 0 }) }) :
-              debt ? tpl("{sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>из «Общих»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: centsStr(debt.cents), on: debtOn,
+            cash: isCash ? tpl("{!sep}<button type='button' class='linkish' data-cashfill='{id}'>в «Наличке» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, sum: E.fmt(Cash.cashEurTotal(), { dec: 0 }) }) :
+              debt ? tpl("{!sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>«Общие»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: centsStr(debt.cents), on: debtOn,
                 miss: debt.miss.length ? " · без " + debt.miss.join(", ") + " — нет курса" : "",
                 sum: E.fmt(debt.cents, { dec: 0, plus: true }), al: "Вписать долг из «Общих» на " + (debtOn ? dayGen(debtTo) : "сегодня") + ": " + debt.who + (debt.miss.length ? ", без " + debt.miss.join(", ") + " — нет курса" : "") }) : "" });
       };
@@ -564,17 +573,15 @@
     // ---- шаг 2: проверка — ветка по разнице ----
     if (step === 2) {
       var d = r.diff[w], before = ui.recBefore && ui.recBefore.key === y + ":" + w ? ui.recBefore.diff : null;
-      html += tpl("<div class='card rs-sum'>{!nums}{!was}</div>", { nums: nums(r.fact[w], r.obr[w], d),
-        was: before !== null && before !== d ? tpl("<p class='small muted rs-was'>до правок {v}</p>", { v: eur(rnd(before), { dec: 0, plus: true }) }) : "" });
+      var wasP = before !== null && before !== d ? tpl("<p class='small muted rs-was'>до правок {v}</p>", { v: eur(rnd(before), { plus: true }) }) : "";
       if (d >= lim && d <= -lim) {
-        html += tpl("<div class='card rs-ok'><h2>Всё сходится</h2><p class='small muted'>Разница {d} — в пределах {lim}.</p></div>", { d: eur(rnd(d), { dec: 0, plus: true }), lim: eur(rnd(-lim), { dec: 0 }) });
+        html += diffHero(r.fact[w], r.obr[w], d, "", "Всё сходится :)", wasP);
         // список плановых трат остаётся: после переноса одной можно проверить остальные
-        var uc = unspentCard(y, w, "Что из плана не потратила?");
-        if (uc) html += tpl("<details class='rs-more'{!o}><summary>Проверить траты плана этой недели</summary>{!uc}</details>", { o: ui.recUnspOpen ? " open" : "", uc: uc });
+        html += unspentCard(y, w, "Что из плана не потратила?");
       } else if (d > 0) {
-        html += tpl("<p class='rs-lead'>Больше плана на {d}. Что-то не потратила или пришёл доход?</p>{!a}{!b}", { d: eur(rnd(d), { dec: 0 }), a: unspentCard(y, w, "Что из плана не потратила?"), b: phraseCard("income") });
+        html += diffHero(r.fact[w], r.obr[w], d, "", "Что-то не потратила или пришёл доход?", wasP) + unspentCard(y, w, "Что из плана не потратила?") + phraseCard("income");
       } else {
-        html += tpl("<p class='rs-lead'>Меньше плана на {d}. Проверь выписку за неделю.</p>{!a}{!b}{!c}", { d: eur(rnd(-d), { dec: 0 }), a: cashNotInPlanCard(y, w), b: phraseCard("spend"), c: unspentCard(y, w, "А что из плана не потратила?") });
+        html += diffHero(r.fact[w], r.obr[w], d, "", "Проверь выписку за неделю.", wasP) + cashNotInPlanCard(y, w) + phraseCard("spend") + unspentCard(y, w, "А что из плана не потратила?");
       }
       html += "<div class='rs-foot'><button type='button' class='btn ghost' data-step='1'>‹ к остаткам</button><button type='button' class='btn primary' id='recDone'>Завершить</button></div>";
     }
@@ -584,12 +591,14 @@
       var left = "", right = "";
       if (hasRec) {
         var d3 = r.diff[w], b3 = ui.recBefore && ui.recBefore.key === y + ":" + w ? ui.recBefore.diff : null;
-        left += tpl("<div class='card rs-sum'><div class='rs-sumh'><h2>Итог недели</h2><span class='small muted'>{st}</span></div>{!nums}{!was}" +
-          "<button type='button' class='rs-cap' data-capb='1'><span>Капитал на {to}</span><b>{cap}</b><small>{!dw} за неделю</small><span class='rs-cap-arr' aria-hidden='true'>›</span></button>{!why}{!bal}<button type='button' class='btn sm rs-fix' data-step='1'>Поправить остатки</button></div>", {
-            st: Home.RS_TEXT[Home.reconStatus(y, w, r)], to: dayGen(r.weeks[w].to),
+        var st3 = Home.reconStatus(y, w, r);
+        left += diffHero(r.fact[w], r.obr[w], d3, tpl("<p class='rs-top'><i class='rc {c}' aria-hidden='true'></i>Итог {wk}</p>", { c: st3, wk: shortWeek(y, w) }), "",
+          (b3 !== null && b3 !== d3 ? tpl("<p class='small muted rs-was'>до правок {a} → после {b}</p>", { a: eur(rnd(b3), { plus: true }), b: eur(rnd(d3), { plus: true }) }) : "") +
+          tpl("<button type='button' class='rs-cap' data-capb='1'><span>капитал на {to}</span><b class='num'>{cap}</b><small>{!dw} за неделю{why}</small><span class='rs-cap-arr' aria-hidden='true'>›</span></button>", {
+            to: dayGen(r.weeks[w].to), cap: eur(rnd(r.cap[w])), dw: trendHtml(r.dweek[w]),
             // «+223 € к плану», а капитал «−261 €» — не противоречие: план предполагал траты (F18)
-            why: d3 !== null && d3 > 0 && r.dweek[w] < 0 ? "<p class='small muted rs-why'>Денег больше плана, а капитал за неделю меньше — это траты по плану, а не потеря.</p>" : "", nums: nums(r.fact[w], r.obr[w], d3), cap: eur(rnd(r.cap[w]), { dec: 0 }), dw: trendHtml(r.dweek[w]), bal: balancesHtml(),
-            was: b3 !== null && b3 !== d3 ? tpl("<p class='small muted rs-was'>до правок {a} → после {b}</p>", { a: eur(rnd(b3), { dec: 0, plus: true }), b: eur(rnd(d3), { dec: 0, plus: true }) }) : "" });
+            why: d3 !== null && d3 > 0 && r.dweek[w] < 0 ? ", это траты по плану" : "" }));
+        left += tpl("<section class='card rs-balc'><h2>Остатки по счетам</h2>{!bal}<button type='button' class='btn sm rs-fix' data-step='1'>Поправить остатки</button></section>", { bal: balancesHtml() });
       } else if (weekDone(y, w)) {
         left += "<div class='card rs-sum'><h2>Сверки за эту неделю нет</h2><button type='button' class='btn primary' data-step='1'>Сделать сверку</button></div>";
       } else {
@@ -598,7 +607,7 @@
       }
       left += tpl("<div class='card rs-cal'><h2>Сверки {y}</h2>{!cal}</div>", { y: y, cal: Home.reconCalendar(y, false, w) });
       var reps = RO() ? [] : repeatsFor(y);
-      if (reps.length) left += tpl("<div class='card rc-help repeat-card'><button type='button' class='rp-x' id='rcRepNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>Нашла {n} {w}</h2><p class='small muted' style='margin-top:-6px'>Если сделать их регулярными, план следующего года заполнится сам.</p><a class='btn' href='#recurring'>Посмотреть в «Регулярных» ›</a></div>",
+      if (reps.length) left += tpl("<div class='card rc-help repeat-card'><button type='button' class='rp-x' id='rcRepNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>Нашла {n} {w}</h2><p class='small muted rp-sub'>Если сделать их регулярными, план следующего года заполнится сам.</p><a class='btn' href='#recurring'>Посмотреть в «Регулярных» ›</a></div>",
         { n: reps.length, w: plural(reps.length, "повторяющуюся трату", "повторяющиеся траты", "повторяющихся трат") });
       var hist = [];
       activeYears().forEach(function (yy) {
@@ -654,7 +663,11 @@
           try { f = (f || 0) + E.accToEur(state, a, E.exprCents(inp.value)); } catch (e) { err = a.name + ": " + e.message; }
         });
         var calc = r.obr[w], dd = f === null ? null : f - calc;
-        $main.querySelector("#recResult").innerHTML = nums(f, calc, dd) + (err ? tpl("<div class='alert'>Ошибка в формуле — {e}</div>", { e: err }) : "");
+        // сколько счетов уже вписано — как на Главной («Вписано 3 из 9»)
+        var fIn = flow.map(function (a) { return $main.querySelector("#recForm [name=" + a.id + "]"); }).filter(function (i) { return i && !i.disabled; });
+        var nIn = fIn.filter(function (i) { return i.value.trim(); }).length;
+        var prog = fIn.length ? tpl("<div class='rc-prog'><span>Вписано {n} из {t}</span><i><b style='width:{p}%'></b></i></div>", { n: nIn, t: fIn.length, p: (nIn / fIn.length * 100).toFixed(1) }) : "";
+        $main.querySelector("#recResult").innerHTML = nums(f, calc, dd) + prog + (err ? tpl("<div class='alert'>Ошибка в формуле — {e}</div>", { e: err }) : "");
       };
       // всё введённое сразу уходит в черновик: ушла в «Общие» посмотреть долги, вернулась — цифры на месте
       var keepTyped = function () {
@@ -784,7 +797,7 @@
     var inc = kind === "income";
     return tpl("<div class='card rc-help'><h2>{h}</h2><p class='small muted' style='margin-top:-6px'>Одной фразой — разница пересчитается сразу.</p>" +
       "<form class='rc-phrase rs-phrase' data-kind='{k}' autocomplete='off'><input name='q' aria-label='{al}' placeholder='{ph}'><button class='btn primary' type='submit'>Внести</button></form>{!more}</div>", {
-        h: inc ? "Может, пришёл доход, которого нет в плане?" : "Нашла в выписке то, чего не было в плане?", k: kind, al: inc ? "Доход одной фразой" : "Трата одной фразой",
+        h: inc ? "Пришёл доход вне плана?" : "Была трата вне плана?", k: kind, al: inc ? "Доход одной фразой" : "Трата одной фразой",
         ph: inc ? "например: возврат налога 120" : "например: аптека 45", more: inc ? "" : "<button type='button' class='linkish small' id='recAdd'>заполнить по полям</button>" });
   }
 
