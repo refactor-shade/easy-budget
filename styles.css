@@ -2497,8 +2497,9 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 /* Сверка на компьютере: разница слева, из чего она — справа короткой колонкой (на телефоне как было) */
 @media (min-width: 1000px) {
   .rs-hero:has(> .rs-pair) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, auto); column-gap: 28px; align-items: center; }
-  .rs-hero:has(> .rs-pair) > :not(.rs-pair) { grid-column: 1; }
-  .rs-hero > .rs-pair { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: auto auto; column-gap: 20px; row-gap: 6px; align-items: baseline;
+  .rs-hero:has(> .rs-pair) > :is(.rs-top, .rs-row, .rs-lead2) { grid-column: 1; }
+  .rs-hero:has(> .rs-pair) > :not(.rs-top, .rs-row, .rs-lead2, .rs-pair) { grid-column: 1 / -1; } /* капитал на шаге «Итог» — на всю ширину под разницей */
+  .rs-hero > .rs-pair { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: auto auto; column-gap: 20px; row-gap: 6px; align-items: baseline;
     margin: 0; padding: 4px 0 4px 24px; border-top: 0; border-left: 1px solid var(--line); }
   .rs-hero > .rs-pair > div { display: contents; }
   .rs-hero > .rs-pair span { font-size: 13px; }
