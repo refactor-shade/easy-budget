@@ -2477,3 +2477,20 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 /* хвостик второго круга: тот же цвет, тень по ходу кольца задаётся в разметке */
 .an-ringtip { fill: var(--accent); }
 .an-lap1 { stroke: color-mix(in srgb, var(--accent) 62%, #000); }
+/* Главная на компьютере: две колонки без пустот; на телефоне — прежний порядок одной лентой */
+.hm-col { display: contents; }
+.hm-grid .hm-col > * { grid-area: auto !important; margin: 0; }
+.hm-grid .hm-rec { order: 1; } .hm-grid .hm-todo { order: 2; } .hm-grid .hm-cash { order: 3; } .hm-grid .hm-week { order: 4; } .hm-grid .hm-month { order: 5; }
+@media (min-width: 1000px) {
+  .hm { max-width: 1040px; }
+  .hm-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .hm-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .hm-grid .hm-col > * { order: 0; margin: 0; }
+  .hm-todo { padding: 4px 4px 0; }
+}
+@media (min-width: 1000px) {
+  .hm .hm-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 20px; align-items: end; padding: 22px 24px; }
+  .hm .hm-hero > .hm-lbl, .hm .hm-hero > .hm-big, .hm .hm-hero > .hm-cap, .hm .hm-hero > .hm-low { grid-column: 1; }
+  .hm .hm-hero > .hm-capital { grid-column: 2; grid-row: 1 / span 4; align-self: end; margin: 0; padding: 0 0 4px 24px; border-top: 0; border-left: 1px solid var(--line); }
+  .hm .hm-hero .hm-big { font-size: 60px; }
+}

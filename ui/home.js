@@ -231,6 +231,13 @@
 
     html += "<p class='home-help small muted'>Впервые здесь или что-то непонятно? <a href='#help'>Как это работает</a></p></div>";
     $main.innerHTML = html;
+    // на компьютере — две независимые колонки, без пустот между строками: слева сверка, наличка, месяц; справа дела и неделя
+    var hg = $main.querySelector(".hm-grid");
+    if (hg) [[".hm-rec", ".hm-cash", ".hm-month"], [".hm-todo", ".hm-week"]].forEach(function (sel) {
+      var col = document.createElement("div"); col.className = "hm-col";
+      sel.forEach(function (q) { var el = hg.querySelector(":scope > " + q); if (el) col.appendChild(el); });
+      if (col.children.length) hg.appendChild(col);
+    });
 
     $main.querySelectorAll("[data-hw]").forEach(function (b) { b.onclick = function () { ui.homeWeekOff = (ui.homeWeekOff || 0) + Number(b.dataset.hw); ui.homeWeekOpen = false; render(); }; });
     var hm = $main.querySelector("#hwMore"); if (hm) hm.onclick = function () { ui.homeWeekOpen = true; render(); };
