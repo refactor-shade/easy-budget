@@ -2104,7 +2104,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: n
 /* разница — как в макете: 28 px, подпись в той же строке (14 дек: «гигантская цифра») */
 .rs-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; }
 .rs-hero .rs-row:first-child { margin-top: 0; }
-.rs-big { font: 400 28px/1.1 var(--numf); letter-spacing: -.02em; }
+.rs-big { font: 400 22px/1.15 var(--numf); letter-spacing: -.01em; } /* 14 дек: 28 px всё ещё слишком крупно рядом с 16 px «на счетах / по плану» */
 .rs-st { margin: 0; font-size: 14px; color: var(--muted); }
 .rs-hero .rs-top { font-size: 14px; color: var(--muted); margin-bottom: 0; }
 .rs-lead2 { margin-top: 6px; font-size: 14px; color: var(--muted); }
@@ -2493,4 +2493,14 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
   .hm .hm-hero > .hm-lbl, .hm .hm-hero > .hm-big, .hm .hm-hero > .hm-cap, .hm .hm-hero > .hm-low { grid-column: 1; }
   .hm .hm-hero > .hm-capital { grid-column: 2; grid-row: 1 / span 4; align-self: end; margin: 0; padding: 0 0 4px 24px; border-top: 0; border-left: 1px solid var(--line); }
   .hm .hm-hero .hm-big { font-size: 60px; }
+}
+/* Сверка на компьютере: разница слева, из чего она — справа короткой колонкой (на телефоне как было) */
+@media (min-width: 1000px) {
+  .rs-hero:has(> .rs-pair) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, auto); column-gap: 28px; align-items: center; }
+  .rs-hero:has(> .rs-pair) > :not(.rs-pair) { grid-column: 1; }
+  .rs-hero > .rs-pair { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: auto auto; column-gap: 20px; row-gap: 6px; align-items: baseline;
+    margin: 0; padding: 4px 0 4px 24px; border-top: 0; border-left: 1px solid var(--line); }
+  .rs-hero > .rs-pair > div { display: contents; }
+  .rs-hero > .rs-pair span { font-size: 13px; }
+  .rs-hero > .rs-pair b { margin: 0; text-align: right; }
 }
