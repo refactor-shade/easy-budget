@@ -2541,14 +2541,6 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 @media (max-width: 380px) { .ct-sum { font-size: 40px; } .ct-acts { gap: 6px; } .ct-acts .btn { padding: 0 6px; font-size: 13.5px; } }
 .pk-set label.row { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; margin-top: 4px; }
 .pk-set label.row input { flex: none; margin-top: 3px; }
-/* «Доля сбережений» на компьютере: кольцо слева, цифры справа */
-@media (min-width: 1000px) {
-  .an-sh:has(> .an-hero2):has(> .an-kp) { display: grid; grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr); column-gap: 40px; align-items: center; }
-  .an-sh:has(> .an-hero2):has(> .an-kp) > .an-hero2 { margin: 0; }
-  .an-sh:has(> .an-hero2):has(> .an-kp) > .an-kp { margin: 0; padding-left: 40px; border-left: 1px solid var(--line); }
-  .an-sh:has(> .an-hero2):has(> .an-kp) > :not(.an-hero2):not(.an-kp) { grid-column: 1 / -1; }
-  .an-hero2 .an-ringw svg { width: 240px; height: 240px; }
-}
 /* «Поправить план» на компьютере: кнопки сеткой, а не столбиком на всю ширину */
 @media (min-width: 1000px) {
   .util-fix .util-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
@@ -2646,3 +2638,101 @@ p.xf-meta + p.xf-meta { margin-top: 4px; }
 .an-fam .an-tbl th { max-width: 92px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .an-fam .an-tbl td { vertical-align: top; }
 .an-fam .an-btn2 { margin-top: 16px; }
+
+/* ===== 15 дек — Главная и «Анализ»: один вид ссылок, обычные строки, меньше подписей ===== */
+.hm .hm-all, .an-lk, .an-cfoot .ut-how summary { font: 500 15px/1.3 var(--font); color: var(--accent); text-decoration: none; white-space: nowrap; }
+.hm .hm-all:hover, .an-lk:hover { text-decoration: underline; }
+.hm button.hm-all, .hm a.hm-all, .an-lk { position: relative; }
+.hm button.hm-all::after, .hm a.hm-all::after, .an-lk::after { content: ""; position: absolute; inset: -13px -10px; } /* нажимать удобно пальцем, вид прежний */
+.hm-big { margin-left: -4px; }
+.hm .card.hm-todo { padding: 18px 20px 8px; }
+.hm-todo .hm-todo-h { margin: 0; }
+.hm-tl { gap: 0; margin-top: 6px; }
+.hm-tl li + li { border-top: 1px solid var(--line); }
+.hm-tl button { grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; align-items: center; min-height: 50px; font: 400 16px/1.35 var(--font); letter-spacing: 0; }
+.hm-tl .e { text-align: left; }
+.hm-tl button:has(.go) { grid-template-columns: 24px minmax(0, 1fr) auto; }
+.hm-tl .go { color: var(--muted); }
+.hm-tl li { display: flex; align-items: center; }
+.hm-tl button.td-x { display: block; flex: none; width: 44px; min-height: 44px; margin-right: -15px; padding: 0; text-align: center; font: 400 20px/44px var(--font); color: var(--muted); }
+.hm-tl button.td-x:hover { color: var(--ink); }
+.hm .hm-week { padding: 16px 20px 18px; }
+.hm .hm-week .wk-head { grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 0; margin: 0 -14px 4px 0; }
+.hm .hm-week .wk-title { order: -1; text-align: left; }
+.hm-wfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 16px; padding-top: 14px; }
+.hm-week .plan-list + .hm-wfoot { border-top: 1px solid var(--line); }
+.hm-wfoot .wk-log { flex: 1 1 100%; min-height: 0; margin: 0; padding: 0; border: 0; }
+.hm .hm-month .hm-sub { display: block; margin-top: 2px; }
+
+:root { --an-s2: #9cc5b0; --an-s3: #d5e7dd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --an-s2: #2f6a4c; --an-s3: #3f4b45; } }
+:root[data-theme="dark"] { --an-s2: #2f6a4c; --an-s3: #3f4b45; }
+.an-s2 { fill: var(--an-s2); } .an-s2-b { background: var(--an-s2); } .an-s3-b { background: var(--an-s3); } .an-ink-b { background: var(--ink); }
+.an-g .an-chtop { flex-wrap: nowrap; align-items: baseline; }
+.an-g .an-plansw { align-self: center; white-space: nowrap; }
+.an-g > .an-ch:first-child { margin-top: 18px; }
+.an-g .an-chtop > .an-lk { margin-right: 4px; }
+#family:empty { display: none; }
+.an-g .an-lead, .an-g .an-note, .an-g .an-mt small { text-wrap: pretty; }
+.an-g .an-lg { gap: 4px 12px; }
+.nw { white-space: nowrap; }
+.an-g .an-tip { padding: 0; background: none; }
+/* кольцо и цифры стоят в одних и тех же двух колонках */
+.an-g .an-kp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 20px; align-items: start; }
+.an-g .an-kp > * { min-width: 0; }
+.an-g .an-kp .an-ringw { width: 100%; max-width: 136px; height: auto; aspect-ratio: 1; margin: 0; }
+.an-g .an-kp .an-rv { font-size: 34px; }
+.an-g .an-kp .an-sv { align-self: center; }
+.an-g .an-kp .an-sv b { font-size: 24px; margin: 4px 0; white-space: nowrap; }
+.an-g .an-kp > .an-hr { grid-column: 1 / -1; margin: 2px 0; }
+.an-g .an-kp > .an-hr2 { display: none; }
+.an-g .an-kp .an-bad { color: var(--muted) !important; }
+/* категории: название и сумма, под ними полоска */
+.an-g .an-head { margin-bottom: 14px; }
+.an-g .an-nav { gap: 8px; margin-bottom: 6px; }
+.an-g .an-nav > div { order: -1; align-items: flex-start; text-align: left; }
+.an-g .an-nav > div b { font-weight: 500; font-size: 16px; }
+.an-g .an-nav > div .small { font-size: 15px; }
+.an-g .ut-cats { gap: 0; }
+.an-g .uc-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n v" "t t"; gap: 7px 12px; padding: 9px 0; font-size: 16px; }
+.an-g .uc-n { display: block; } .an-g .uc-v { font-weight: 400; font-family: var(--numf); }
+.an-g .uc-track { height: 5px; margin: 0; background: var(--an-trk); }
+.an-cfoot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 16px; margin-top: 12px; }
+.an-cfoot .ut-how { margin: 0; } .an-cfoot .ut-how[open] { flex-basis: 100%; }
+.an-cfoot .ut-how summary { list-style: none; } .an-cfoot .ut-how summary::-webkit-details-marker { display: none; }
+.an-part { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--an-grid); }
+.an-sub { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+.an-g .an-dv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; padding: 10px 0; font-size: 16px; line-height: 1.35; }
+.an-g .an-dv b { font: 400 16px var(--numf); white-space: nowrap; }
+.an-g .an-dv + .an-dv, .an-g .an-dv-tip + .an-dv { border-top: 1px solid var(--an-grid); }
+.an-g .an-dv-tip { margin: -4px 0 10px; color: var(--muted); }
+.an-st { display: flex; gap: 2px; height: 14px; margin: 14px 0 6px; border-radius: 7px; overflow: hidden; }
+.an-st i { flex: 0 0 0; }
+.an-str { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline; padding: 10px 0; font-size: 16px; line-height: 1.35; }
+.an-str + .an-str { border-top: 1px solid var(--an-grid); }
+.an-str > i { width: 10px; height: 10px; border-radius: 3px; }
+.an-str small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.an-str b { font: 400 16px var(--numf); }
+/* Компьютер: глава целиком — одна карточка, главы стоят парами */
+@media (min-width: 1000px) {
+  .an-g { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; margin-top: 18px; }
+  .an-g > .an-ch, .an-g #family > .an-ch { grid-column: span 12; margin: 0 !important; padding: 22px 24px 24px; border-radius: 28px; background: var(--surface); box-sizing: border-box; height: 100%; display: flex; flex-direction: column; }
+  .an-g .an-chh { margin: 0; } .an-g .an-lead { margin: 6px 0 0; } .an-g .an-chtop > .an-lk { margin-right: 0; }
+  .an-g .an-ch > .an-sh { padding: 0; margin-top: 18px !important; border-radius: 0; background: none; }
+  .an-g > #anch-cap, .an-g > #anch-inc { grid-column: span 6; }
+  .an-g > #anch-mon, .an-g > #anch-blk, .an-g.two > #anch-pl, .an-g.two > #anch-fw { grid-column: span 6; }
+  /* у соседних графиков общий низ, даже если вывод в одной карточке длиннее */
+  .an-g > :is(#anch-mon, #anch-blk, #anch-pl, #anch-fw) > .an-sh { margin-top: auto !important; padding-top: 12px; }
+  .an-g .an-sh-cats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+  .an-g .an-side .an-part:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .an-g > #family.on { grid-column: span 7; } .an-g > #family.on + .an-ch { grid-column: span 5; }
+  .an-g:has(.an-tbls details[open]) > #family.on, .an-g:has(.an-tbls details[open]) > #family.on + .an-ch { grid-column: span 12; }
+  .an-g > #anch-tb { height: auto; align-self: start; padding-bottom: 12px; }
+  .an-g .an-tbls { margin-top: 6px !important; }
+  .an-g .an-kp .an-ringw { max-width: 168px; }
+  .an-g > #anch-inc > .an-sh { flex: 1; display: flex; }
+  .an-g > #anch-inc .an-kp { flex: 1; min-width: 0; align-content: space-between; }
+  .an-g .an-kp > .an-hr2 { display: block; }
+  .an-g > #anch-inc .an-kp > div:not(.an-sv, .an-hr) b { display: block; margin: 5px 0; font-size: 23px; }
+}
+@media (min-width: 1180px) { .an-g > #anch-cap { grid-column: span 7; } .an-g > #anch-inc { grid-column: span 5; } }
