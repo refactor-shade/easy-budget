@@ -50,15 +50,15 @@
       if (fxd.length) todo.push({ ic: "€", h: "Курс " + fxd.map(function (x) { return FX_SIGN[x.cur]; }).join(" и ") + " сдвинулся", p: "Было → сегодня, за\u00A01\u00A0€: " + fxd.map(function (x) { return FX_SIGN[x.cur] + "\u00A0" + fxNum(x.mine) + "\u00A0→\u00A0" + fxNum(x.now); }).join(" · ") + ". Нажми, чтобы обновить.", act: "fx" });
       if (!sh) todo.push({ ic: "⇄", h: "Подключить общие траты", p: "Траты на двоих: кто сколько заплатил и кто кому должен, как в Splitwise.", act: "shared" });
       else {
-        if (sh.partner && !sh.partner.userId && Store.mode === "cloud") todo.push({ ic: "✉", h: partnerName() + " ещё не вошла", p: "Пришли ей ссылку на сайт — пусть войдёт с " + (sh.partner.email || "своим email") + ", пространство подключится само.", act: "shared" });
+        if (sh.partner && !sh.partner.userId && Store.mode === "cloud") todo.push({ ic: "✉", h: partnerName() + " ещё не вошла", p: "Пришли ей ссылку на сайт — пусть войдёт с " + (sh.partner.email || "своим email") + ", пространство подключится само.", act: "shared", id: "invite" });
         // долг в евро — от 50 €; в других валютах — любой ненулевой (их легко не заметить)
         var balAll = S.balance(sh.expenses), bal = balAll.EUR || 0, owe = function (v, cur) { return v > 0 ? partnerName() + " должна тебе " + E.fmt(v, { cur: cur }) : "Ты должна " + nameDative(partnerName()) + " " + E.fmt(-v, { cur: cur }); };
         var otherCur = Object.keys(balAll).filter(function (k) { return k !== "EUR" && Math.abs(balAll[k]) >= 1; });
         if (Math.abs(bal) >= 5000 || otherCur.length) todo.push({ ic: "€", h: Math.abs(bal) >= 5000 ? owe(bal, "€") : owe(balAll[otherCur[0]], curSign(otherCur[0])),
-          p: (Math.abs(bal) >= 5000 ? otherCur : otherCur.slice(1)).map(function (k) { return "Ещё: " + owe(balAll[k], curSign(k)).replace(/^Ты/, "ты") + ". "; }).join("") + "Рассчитаться в «Мы».", act: "shared" });
+          p: (Math.abs(bal) >= 5000 ? otherCur : otherCur.slice(1)).map(function (k) { return "Ещё: " + owe(balAll[k], curSign(k)).replace(/^Ты/, "ты") + ". "; }).join("") + "Рассчитаться в «Мы».", act: "shared", id: "debt" });
       }
       var ny = String(Number(y) + 1);
-      if (wk.month >= 10 && !state.years[ny]) todo.push({ ic: "▦", h: "Пора набросать план на " + ny, p: "Создай его на экране «Год» — регулярные траты перенесутся сами.", act: "year" });
+      if (wk.month >= 10 && !state.years[ny]) todo.push({ ic: "▦", h: "Пора набросать план на " + ny, p: "Создай его на экране «Год» — регулярные траты перенесутся сами.", act: "year", id: "plan:" + ny });
       var lastFile = state.settings.lastFileBackupAt ? new Date(state.settings.lastFileBackupAt).getTime() : 0, daysFile = Math.floor((Date.now() - lastFile) / 864e5);
       if (daysFile >= 7 && state.settings.tourDone) todo.push({ setup: "бэкап в файл", ic: "⤓", h: "Сохранить бэкап в файл", p: (lastFile ? "Последний — " + daysFile + " дн. назад. " : "") + "Excel-файл со всем бюджетом: положи в iCloud или Google Drive — и данные у тебя, что бы ни случилось.", act: "backup" });
       if (!state.settings.tourDone) todo.push({ setup: "знакомство", ic: "?", h: "Пройти знакомство — 1 минута", p: "Что такое «в обращении», зачем сверка и где что лежит.", act: "tour" });
@@ -86,8 +86,10 @@
     // скрытые пункты: про конкретную неделю/месяц — навсегда, остальные — на неделю
     todo.sort(function (a, b) { return (b.act === "recdraft") - (a.act === "recdraft"); }); // незаконченная сверка — всегда первой
     var hid = state.settings.todoHidden || {}, tNow = E.todayISO();
-    todo.forEach(function (x) { x.key = x.act + (x.rw ? ":" + x.rw.year + ":" + x.rw.week : "") + (x.act === "month" && due ? ":" + due.key : ""); });
-    todo = todo.filter(function (x) { var u = hid[x.key]; return !u || (u !== "forever" && u <= tNow); });
+    todo.forEach(function (x) { x.key = (x.id || x.act) + (x.rw ? ":" + x.rw.year + ":" + x.rw.week : "") + (x.act === "month" && due ? ":" + due.key : ""); });
+    // закрыть можно любое дело, кроме сверки (у неё своя карточка) и предупреждений (минус, нет курса): они уходят, когда всё исправлено
+    var canHide = function (x) { return x.k !== "warn" && x.act !== "recon" && x.act !== "recdraft"; };
+    todo = todo.filter(function (x) { if (!canHide(x)) return true; var u = hid[x.key]; return !u || (u !== "forever" && u <= tNow); });
     // настройка (напоминание, «Домой», бэкап, знакомство) — одним пунктом в конце: в «Что сделать» остаются деньги
     var setupTodo = todo.filter(function (x) { return x.setup; });
     if (setupTodo.length > 1) {
@@ -112,6 +114,7 @@
     var REC_ACT = { recon: 1, recdraft: 1 };
     var rest = todo.filter(function (x) { return !REC_ACT[x.act]; });
     var todoShown = rest.slice(0, 3);
+    var hideBtn = function (x, j, d) { return canHide(x) ? tpl("<button type='button' class='td-x' data-{d}='{j}' aria-label='Скрыть «{h}»'>×</button>", { d: d, j: j, h: x.h }) : ""; };
     var TD_EMOJI = { recdrift: "🔄", shared: "🤝", tolog: "🧾", fx: "💱", fixfx: "💱", month: "📅", setup: "⚙️", year: "🗓️", tour: "👋", reminder: "⏰", install: "📲", backup: "💾" };
     var tdEmoji = function (x) { return /в личном плане/.test(x.h) ? "🧾" : x.k === "warn" ? "⚠️" : TD_EMOJI[x.act] || "•"; };
 
@@ -183,16 +186,16 @@
         var lastHtml = doneLine !== null ? doneLine : recLast >= 0 ? esc("Последняя — " + shortWeek(y, recLast) + ", " + RS_TEXT[reconStatus(y, recLast, r)] + "." + (Object.keys(state.years[y].recon || {}).length < 4 ? " Нажми на неделю, чтобы поправить." : "")) : "Сверок ещё не было. Первая — это пара минут.";
         html += tpl("<section class='card hm-rec' aria-labelledby='hmRecH'><div class='hm-row'><h2 id='hmRecH'>Сверки</h2><button type='button' class='linkish hm-all' data-rec='hist'>Все сверки</button></div>" +
           "<p class='hm-sub'>{!last}</p><div class='hm-sq' style='--n:{n}'>{!sq}</div><div class='hm-cap hm-row'><span>{from}</span><span>{to}</span></div>" +
-          "<div class='hm-legend'><span><i class='rc p3'></i>больше плана</span><span><i class='rc z'></i>по плану</span><span><i class='rc n2'></i>меньше</span><span><i class='rc miss'></i>не было</span></div>{!foot}</section>", {
+          "{!foot}</section>", {
             last: lastHtml,
             sq: sq, n: endW - fromW + 1, from: E.MONTHS[r.weeks[fromW].month - 1], to: shortWeek(y, endW), foot: foot });
       }
       // ---- остальные дела ----
       if (rest.length) {
-        html += tpl("<section class='hm-todo' aria-labelledby='hmTodoH'><h2 id='hmTodoH' class='hm-todo-h'>{t}</h2><ul class='hm-tl'>{!li}</ul>{!all}</section>", {
+        html += tpl("<section class='card hm-todo' aria-labelledby='hmTodoH'><div class='hm-row'><h2 id='hmTodoH' class='hm-todo-h'>{t}</h2>{!all}</div><ul class='hm-tl'>{!li}</ul></section>", {
           t: recState === "draft" ? "Пока сверка не закончена" : "Ещё дела",
-          li: todoShown.map(function (x, j) { return tpl("<li class='{k}'><button type='button' data-todo='{j}'><span class='e' aria-hidden='true'>{e}</span><span>{h}</span></button></li>", { k: x.k || "", j: j, e: tdEmoji(x), h: x.h }); }).join(""),
-          all: todo.length > todoShown.length ? tpl("<button type='button' class='btn hm-allbtn' id='todoAll'>Все дела · {n} ›</button>", { n: todo.length }) : "" });
+          li: todoShown.map(function (x, j) { return tpl("<li class='{k}'><button type='button' data-todo='{j}'><span class='e' aria-hidden='true'>{e}</span><span>{h}</span>{!go}</button>{!x}</li>", { k: x.k || "", j: j, e: tdEmoji(x), h: x.h, go: canHide(x) ? "" : "<span class='go' aria-hidden='true'>›</span>", x: hideBtn(x, j, "th") }); }).join(""),
+          all: todo.length > todoShown.length ? tpl("<button type='button' class='linkish hm-all' id='todoAll' aria-label='Все дела, {n}'>Все {n}</button>", { n: todo.length }) : "" });
       } else if (recState === "done") html += "<p class='hm-ok hm-lbl'>Всё сделано. Можно ничего не трогать до следующей недели.</p>";
     }
 
@@ -201,7 +204,7 @@
     if (cs && cs.pockets && cs.pockets.length) {
       var cb = K.balances(cs, Cash.cashLines()), cps = cs.pockets.filter(function (p) { return !p.archived; }).sort(function (a, b) { return a.sort - b.sort; });
       var cTot = split(eur(Cash.cashEurTotal()));
-      html += tpl("<a class='card a-cash hm-cash' href='#cash'><span class='hm-row'><h2>Наличка</h2><span class='hm-all'>История ›</span></span><span class='hm-mid num'>{t0}<span class='c'>{t1}</span></span><span class='sr-only'>{line}</span>" +
+      html += tpl("<a class='card a-cash hm-cash' href='#cash'><span class='hm-row'><h2>Наличка</h2><span class='hm-all'>История</span></span><span class='hm-mid num'>{t0}<span class='c'>{t1}</span></span><span class='sr-only'>{line}</span>" +
         "<span class='hm-tiles'>{!tiles}</span></a>", {
           t0: cTot[0], t1: cTot[1],
           line: cps.slice(0, 3).map(function (p) { return p.name + ": " + E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id), dec: 0 }); }).join(" · ") + (cps.length > 3 ? " · ещё " + (cps.length - 3) : ""),
@@ -217,24 +220,24 @@
       if (ro) return "";
       var all = [];
       Object.keys(state.years).forEach(function (yy) { (state.years[yy].log || []).forEach(function (l) { all.push(l); }); });
-      if (!all.length) return "<a class='wk-log' href='#log'><span class='muted'>История записей</span><span class='wk-log-all'>все ›</span></a>";
+      if (!all.length) return "<a class='hm-all' href='#log'>История записей</a>";
       var l = all.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); })[0], c = state.categories.find(function (x) { return x.id === l.cat; });
-      return tpl("<a class='wk-log' href='#log'><span><span class='muted'>Внесла {d}:</span> {n} <b class='wk-log-v num'>{v}</b></span><span class='wk-log-all'>все ›</span></a>", {
+      return tpl("<a class='wk-log' href='#log'><span><span class='muted'>Внесла {d}:</span> {n} <b class='wk-log-v num'>{v}</b></span><span class='hm-all'>История</span></a>", {
         n: l.note || (c ? c.name : ""), v: eur(Math.abs(l.cents)), d: l.date === E.todayISO() ? "сегодня" : dayGen(l.date) });
     }
     // неделя
     var open = !!ui.homeWeekOpen, shown = open ? items : items.slice(0, 5);
     html += tpl("<section class='card a-week hm-week'><div class='wk-head'><button type='button' class='round-btn' data-hw='-1' aria-label='Предыдущая неделя'>‹</button>" +
-      "<div class='wk-title'><h2>План на {wk}</h2><div class='hm-sub'>{!sum}</div></div><button type='button' class='round-btn' data-hw='1' aria-label='Следующая неделя'>›</button></div>{!list}{!more}{!last}</section>", {
+      "<div class='wk-title'><h2>План на {wk}</h2><div class='hm-sub'>{!sum}</div></div><button type='button' class='round-btn' data-hw='1' aria-label='Следующая неделя'>›</button></div>{!list}<div class='hm-wfoot'>{!more}{!last}</div></section>", {
         wk: shortWeek(y, hw), last: lastLoggedHtml(), sum: [tin ? tpl("доходы <span class='num pos'>{v}</span>", { v: eur(tin) }) : "", tout ? tpl("расходы <span class='num'>{v}</span>", { v: eur(-tout) }) : ""].filter(Boolean).join(", "),
         list: items.length ? "<ul class='plan-list'>" + shown.map(function (x) {
           return tpl("<li><span class='name'>{n}</span><span class='val num {c}'>{v}</span></li>", { n: x.c.name, c: tone(x.cell.cents), v: E.fmt(x.cell.cents, { cur: cur(x.c), plus: x.cell.cents > 0 }) });
         }).join("") + "</ul>" : "<p class='empty'>На эту неделю ничего не запланировано.</p>",
-        more: items.length > 5 && !open ? tpl("<button type='button' class='linkish hm-wmore' id='hwMore'>Ещё {n} — показать всю неделю</button>", { n: items.length - 5 }) : "" });
+        more: items.length > 5 && !open ? tpl("<button type='button' class='linkish hm-all' id='hwMore'>Показать ещё {n}</button>", { n: items.length - 5 }) : "" });
 
     // месяц
     var monthName = E.MONTHS[wk.month - 1];
-    html += tpl("<button type='button' class='card a-month hm-month' data-go='year' aria-label='{m}: доходы {inc}, расходы {tot}, в накопления {sav}. Открыть год'><span class='hm-row'><h2>{m}</h2><span class='hm-sub'>неделя {wim} из 5 · год ›</span></span>" +
+    html += tpl("<button type='button' class='card a-month hm-month' data-go='year' aria-label='{m}: доходы {inc}, расходы {tot}, в накопления {sav}. Открыть год'><span class='hm-row'><h2>{m}</h2><span class='hm-all'>Весь год</span></span><span class='hm-sub'>неделя {wim} из 5</span>" +
       "<span class='hm-mbar' aria-hidden='true'>{!bar}</span><span class='hm-m3'><span><small>Доходы</small><b class='num pos'>{inc}</b></span><span><small>Расходы</small><b class='num'>{tot}</b></span><span><small>В накопления</small><b class='num'>{sav}</b></span></span></button>", {
         m: monthName[0].toUpperCase() + monthName.slice(1), wim: wk.wim, inc: eur(rnd(mon.income)), tot: eur(rnd(mon.total)), sav: eur(rnd(mon.saved)),
         bar: [1, 2, 3, 4, 5].map(function (n) { return tpl("<i class='{c}'></i>", { c: n < wk.wim ? "past" : n === wk.wim ? "now" : "" }); }).join("") });
@@ -265,7 +268,7 @@
       });
     }
     $main.querySelectorAll("[data-go]").forEach(function (el) { el.onclick = function () { ui.year = y; ui.week = el.dataset.gw ? Number(el.dataset.gw) : w; go("#" + el.dataset.go); }; });
-    // «Все дела»: полный список; скрыть (×) можно только курс и итог месяца — сверка и долг уходят сами
+    // закрыть дело (×) — на Главной и в «Все дела»; ошиблась — «Отменить» в полоске внизу
     function hideTodo(x) {
       var forever = /:/.test(x.key);
       state.settings.todoHidden = state.settings.todoHidden || {};
@@ -277,7 +280,7 @@
         list: todo.map(function (x, j) {
           return tpl("<li class='{k}'><button type='button' class='td-main' data-ta='{j}'><span class='tx'><b>{h}</b><span>{p}</span></span><span class='arr' aria-hidden='true'>›</span></button>{!x}</li>", {
             k: x.k || "", j: j, h: x.h, p: x.p || "",
-            x: x.act === "fx" || x.act === "month" ? tpl("<button type='button' class='td-x' data-tah='{j}' aria-label='Скрыть «{h}»'>×</button>", { j: j, h: x.h }) : "" });
+            x: hideBtn(x, j, "tah") });
         }).join("") }), function (m) {
         m.querySelectorAll("[data-ta]").forEach(function (el) { el.onclick = function () { closeModal(); runTodo(todo[Number(el.dataset.ta)]); }; });
         m.querySelectorAll("[data-tah]").forEach(function (el) { el.onclick = function (e) { e.stopPropagation(); closeModal(); hideTodo(todo[Number(el.dataset.tah)]); }; });
@@ -290,6 +293,7 @@
         m.querySelectorAll("[data-su]").forEach(function (b) { b.onclick = function () { closeModal(); runTodo(setupTodo[Number(b.dataset.su)]); }; });
       });
     }
+    $main.querySelectorAll("[data-th]").forEach(function (el) { el.onclick = function () { hideTodo(todoShown[Number(el.dataset.th)]); }; });
     $main.querySelectorAll("[data-todo]").forEach(function (el) {
       el.onclick = function () { runTodo(todoShown[Number(el.dataset.todo)]); };
     });
