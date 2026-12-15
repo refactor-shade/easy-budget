@@ -412,6 +412,8 @@ function afterRender(route) {
   var yv = function (c) { return c.dataset.year || c.dataset.uy; };
   if (chips.length) {
     chips[0].parentNode.classList.add("chips-hidden");
+    // в шапке были только годы — пустая строка оставляла пробел над первой главой (15 дек)
+    var yh = chips[0].parentNode.parentNode; if (yh.classList.contains("page-head") && yh.children.length === 1) yh.classList.add("chips-hidden");
     ysel = tpl("<select class='year-sel' id='secYear' aria-label='Год'>{!o}</select>", { o: chips.map(function (c) {
       return tpl("<option value='{v}'{!s}>{t}</option>", { v: yv(c), s: c.classList.contains("on") ? " selected" : "", t: c.textContent });
     }).join("") });

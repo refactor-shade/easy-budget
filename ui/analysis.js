@@ -268,7 +268,7 @@
     idx.forEach(function (w, j) { if (j === 0 || r.weeks[w].month !== r.weeks[idx[j - 1]].month) g += axT(j * slot + slot / 2, 161, E.MONTHS[r.weeks[w].month - 1].charAt(0), j === 0 ? "start" : "middle"); }); // esc-ok: axT экранирует
     var v = vals[sel];
     var tip = sel < 0 ? "" : v === null ? tpl("<div class='an-tip'><b>{w}:</b> сверки не было</div>", { w: shortWeek(y, idx[sel]) }) :
-      tpl("<div class='an-tip'><b>{w}:</b> {how} <b class='num'>{a}</b></div>", { w: shortWeek(y, idx[sel]), how: Math.abs(v) < 100 ? "на счетах ровно по плану" : v > 0 ? "больше плана на" : "меньше плана на", a: Math.abs(v) < 100 ? "" : eur(rnd(Math.abs(v))) });
+      tpl("<div class='an-tip'><b>{w}:</b> {how} <b class='num'>{a}</b></div>", { w: shortWeek(y, idx[sel]), how: Math.abs(v) < 100 ? "факт равен плану" : v > 0 ? "факт больше плана на" : "факт меньше плана на", a: Math.abs(v) < 100 ? "" : eur(rnd(Math.abs(v))) });
     return "<svg viewBox='0 0 " + AW + " 165' width='100%' height='" + Math.round(165 * AK) + "' role='img' aria-label='Разница с планом по неделям'>" + g + "</svg>" + tip; // esc-ok: SVG и tip собраны выше
   }
 
@@ -425,15 +425,18 @@
     // у архивного года (из таблицы) сверок по неделям нет — главы тоже нет; раньше «Анализ» за такой год не открывался
     var r = E.compute(state, y), wNow = E.weekOfDate(E.todayISO()), lastW = !r.fact || String(y) > E.todayISO().slice(0, 4) ? -1 : wNow && String(wNow.year) === String(y) ? wNow.idx - 1 : r.weeks.length - 1;
     var dn = []; for (var i = 0; i <= lastW; i++) if (r.fact[i] !== null) dn.push(Math.abs(r.diff[i]));
-    dn.sort(function (p, q) { return p - q; });
-    var med = dn.length ? dn[Math.floor(dn.length / 2)] : null;
-    var cnt = lastW >= 0 ? Home.reconCount(y, r) : { all: 0, done: 0 }, nCal = cnt.all, nDone = cnt.done; // календарные недели, тот же счёт, что в Сверке
-    var lead4 = lastW >= 0 ? "Сверено " + nDone + " " + plural(nDone, "неделя", "недели", "недель") + " из " + nCal + "." + (dn.length > 3 ? " В половине из них разница с планом — до " + eur(rnd(med)) + "." : "") : "";
+    var lead4 = "";
+    // факт и план по сверкам: медиана отклонения и сколько раз факт был выше / ниже (порог — как в Сверке)
+    var limD = Math.abs(state.settings.diffAlert || -5000), nUp = 0, nDn = 0, sumD = 0;
+    for (var q4 = 0; q4 <= lastW; q4++) if (r.fact[q4] !== null) sumD += r.diff[q4];
+    for (q4 = 0; q4 <= lastW; q4++) if (r.fact[q4] !== null && Math.abs(r.diff[q4]) > limD) { if (r.diff[q4] > 0) nUp++; else nDn++; }
+    // простыми словами и со знаком; медиана убрана — Катя не поняла «±» (15 дек)
+    if (dn.length) lead4 = Math.abs(sumD) <= limD ? "Да, за год деньги на счетах почти совпали с планом." :
+      "За год на счетах на " + eur(rnd(Math.abs(sumD))) + (sumD > 0 ? " больше" : " меньше") + ", чем по\u00a0плану.";
     var lastRw = -1; for (var w2 = 0; w2 <= lastW; w2++) if (r.fact[w2] !== null) lastRw = w2;
     var wsel = ui.anWk !== undefined && ui.anWk !== null && ui.anWk <= lastW ? ui.anWk : lastRw;
     var wk = lastW >= 0 ? { html: weeksHtml(r, y, lastW, wsel) } : null;
-    if (wk && lead4) lead4 += " Вверх — денег больше плана, вниз — меньше.";
-    var ch4 = !wk ? "" : tpl("<div class='an-sh'><div id='anWk'>{!w}</div></div>", { w: wk.html });
+    var ch4 = !wk ? "" : tpl("<div class='an-sh'><h3>Насколько факт отличался от плана</h3><div id='anWk'>{!w}</div><div class='an-lg'><span><i class='an-pos-b'></i>больше: {u}</span><span><i class='an-neg-b'></i>меньше: {d}</span><span>почти точно: {z}</span></div></div>", { w: wk.html, u: nUp, d: nDn, z: dn.length - nUp - nDn });
 
     // ---- 5. что впереди ----
     var ad = aheadData(y), lead5 = "", ch5 = "";

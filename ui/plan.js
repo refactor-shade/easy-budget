@@ -485,8 +485,10 @@
     }
     var back = backHref("recon", "home"), realY = myState.years[y] || {}, realR = inDraft() ? E.compute(myState, y) : r;
     var html = tpl("<div class='rs'><div class='rc-top'><a class='back-link' href='{href}'>‹ {label}</a>{!hist}</div>" +
-      "<div class='rc-title'><h1>Сверка</h1><label class='rc-wpick'><span>за {wk} ▾</span><select id='recW' class='rc-wsel' aria-label='Другая неделя'>{!wopts}</select></label></div><ol class='rs-steps'>{!steps}</ol>{!draft}", {
+      "<div class='rc-title'><h1>Сверка</h1><label class='rc-wpick'><span>за {wk} ▾</span><select id='recW' class='rc-wsel' aria-label='Другая неделя'>{!wopts}</select></label></div><ol class='rs-steps'>{!steps}</ol>{!draft}{!live}", {
         href: back[0], label: back[1], wk: shortWeek(y, w),
+        live: step === 1 && !draft && !weekDone(y, w) ? tpl("<div class='rc-draft rc-live'><span class='rc-dd' aria-hidden='true'></span><span class='rc-dt'><b>Неделя ещё идёт</b></span>{!go}</div>", {
+          go: fwk && !(fwk.year === y && fwk.week === w) ? tpl("<button type='button' class='btn sm' id='toDone'>Сверить {w}</button>", { w: movedTo(fwk).replace("Перенесла на ", "") }) : "" }) : "",
         hist: step !== 3 && !draft ? "<button type='button' class='linkish' data-step='3'>История сверок ›</button>" : "",
         // ✓ — только сверки, которые уже в бюджете; внутри сверки state — черновик, поэтому смотрим в myState
         wopts: weekOpts(y, w, function (i) { return draftOf(y, i) ? "· черновик" : !!((realY.recon || {})[i]) && realR.fact[i] !== null; }),
@@ -532,8 +534,6 @@
       };
       // на компьютере две колонки: слева остатки, справа итог — он виден всё время (15 дек)
       html += "<p class='small muted rc-hint'>Впиши остатки на счетах. Можно формулой: 2000+200</p>";
-      if (!weekDone(y, w)) html += "<div class='hint' style='margin:0 0 12px'>Неделя ещё идёт — траты могут прийти до её конца." +
-        (fwk && !(fwk.year === y && fwk.week === w) ? tpl(" <button class='btn sm' id='toDone'>К неделе {w}</button>", { w: shortWeek(fwk.year, fwk.week) }) : "") + "</div>";
       html += "<div class='rs2'><div class='rs2-l'>";
       // «Прочее (по таблице)» — служебный счёт из импорта: только в неделях, где в нём уже есть сумма
       html += tpl("<form id='recForm' class='card rc-list'>{!rows}</form>", { rows: flow.filter(function (a) { return !/\(по таблице\)/i.test(a.name) || rec[a.id]; }).map(accRow).join("") });

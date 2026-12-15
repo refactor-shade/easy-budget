@@ -648,7 +648,7 @@
     for (var i = w; i >= 0; i--) if (r.fact[i] !== null) { L = i; break; }
     // строка разбивки: подпись и сумма — текст; head — жирная сумма
     var obRow = function (cls, label, val, bcls) { return cls === "head" ? tpl("<div class='ob-row head'><span>{l}</span><b class='{c}'>{v}</b></div>", { l: label, v: val, c: bcls || "" }) : tpl("<div class='ob-row {c}'><span>{l}</span><span>{v}</span></div>", { c: cls, l: label, v: val }); };
-    var html = tpl("<div class='m-body ob'><h2>Из чего складывается {v}</h2><p class='small muted' style='margin:2px 0 12px'>В обращении на {wk} — деньги на картах и в наличке, без накоплений.</p>", { v: eur(rnd(r.base[w]), { dec: 0 }), wk: shortWeek(y, w) });
+    var html = tpl("<div class='m-body ob'><h2>Из чего складывается {v}</h2><p class='small muted' style='margin:2px 0 12px'>Карты и наличка на {d}, без накоплений.</p>", { v: eur(rnd(r.base[w]), { dec: 0 }), d: dayGen(r.weeks[w].to) });
     var startV;
     if (L >= 0) {
       startV = r.fact[L];
@@ -669,8 +669,8 @@
         var g = c.block === "income" ? "income" : c.block === "savings" ? "savings" : "spend";
         (groups[g] = groups[g] || []).push({ n: c.name, v: sum });
       });
-      var titles = { income: "Доходы по плану", spend: "Расходы по плану", savings: "Переводы в накопления" };
-      html += tpl("<p class='small muted' style='margin:14px 0 6px'>С тех пор по плану{p}</p>", { p: from === w ? " (" + shortWeek(y, w) + ")" : ": " + shortWeek(y, from) + " — " + shortWeek(y, w) });
+      var titles = { income: "Доходы", spend: "Расходы", savings: "Переводы в накопления" };
+      html += tpl("<p class='small muted' style='margin:14px 0 6px'>По плану {p}</p>", { p: from === w ? "на " + shortWeek(y, w) : "с " + dayGen(r.weeks[from].from) + " по " + dayGen(r.weeks[w].to) });
       ["income", "spend", "savings"].forEach(function (g) {
         var list = (groups[g] || []).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
         if (!list.length) return;
@@ -678,8 +678,7 @@
         html += tpl("<details class='ob-sec ob-det'><summary class='ob-row head'><span>{t}</span><b class='{c}'>{v}</b></summary>{!rows}</details>", { t: titles[g] + " · " + list.length, v: eur(tot, { plus: true }), c: tot > 0 ? "pos" : "", rows: list.map(function (x) { return obRow("sub", x.n, eur(x.v, { plus: true })); }).join("") });
       });
     }
-    html += tpl("<div class='ob-row total'><span>В обращении на {wk}</span><b>{v}</b></div>", { wk: shortWeek(y, w), v: eur(r.base[w]) }) +
-      (r.fact[w] === null ? "<p class='small muted' style='margin:10px 0 0'>Это расчёт: сверка покажет, сколько на самом деле.</p>" : "") + "</div>" +
+    html += tpl("<div class='ob-row total'><span>В обращении</span><b>{v}</b></div></div>", { v: eur(r.base[w]) }) +
       "<div class='m-foot'><button class='btn ghost' data-act='def'>Что такое «в обращении»</button><button class='btn primary' data-act='ok'>Понятно</button></div>";
     modal(html, function (m) { m.querySelector("[data-act=ok]").onclick = closeModal; m.querySelector("[data-act=def]").onclick = function () { Help.explain("obr"); }; });
   }
