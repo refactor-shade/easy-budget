@@ -169,10 +169,11 @@
   // ---------- панель ----------
   var plusUi = { tab: "spend", text: "", over: {} };
   // soft — вкладка по разделу (в «Мы» — «Общая»), но фраза всё ещё может её переключить
-  function plusSheet(tab, soft) {
+  // cashKind — с какой кнопки «Налички» открыли: spend / move / in; дальше вид можно сменить в чипе
+  function plusSheet(tab, soft, cashKind) {
     if (RO()) { toast("Сейчас открыт чужой бюджет (" + view.name + ") — только просмотр"); return; }
     plusUi.tab = tab || "spend"; // без явной вкладки всегда начинаем с «Траты» — угаданная в прошлый раз не залипает
-    plusUi.text = ""; plusUi.over = {};
+    plusUi.text = ""; plusUi.over = {}; plusUi.kind = cashKind || null;
     plusUi.manual = !!tab && !soft; plusUi.base = plusUi.tab; // вкладку угадываем по фразе, пока её не выбрали руками
     // «Сверка ›» — переход на другой экран, поэтому ссылкой в шапке, а не вкладкой среди типов записи (B13)
     modal(tpl("<div class='m-body plus'><div class='plus-head'><h2>Внести</h2><button type='button' class='linkish plus-rec'>Сверка ›</button></div><div class='plus-tabs' role='tablist' aria-label='Что вносишь'>{!tabs}</div><div id='plusBody'></div></div>", {
@@ -184,7 +185,7 @@
       m.querySelectorAll("[data-pt]").forEach(function (b) {
         b.onclick = function () {
           if (b.dataset.pt === "shared" && !sh) { closeModal(); go("#shared"); return; }
-          plusUi.tab = b.dataset.pt; plusUi.over = {}; plusUi.text = ""; plusUi.manual = true; drawPlus(m);
+          plusUi.tab = b.dataset.pt; plusUi.over = {}; plusUi.kind = null; plusUi.text = ""; plusUi.manual = true; drawPlus(m);
         };
       });
       m.querySelector(".plus-rec").onclick = function () { closeModal(); var d = defaultYearWeek(); ui.recWeek = finishedWeek() || (d ? { year: d.year, week: d.week } : null); go("#recon"); };
@@ -194,14 +195,14 @@
 
   function drawPlus(m) {
     m.querySelectorAll("[data-pt]").forEach(function (b) { b.classList.toggle("on", b.dataset.pt === plusUi.tab); b.setAttribute("aria-selected", b.dataset.pt === plusUi.tab ? "true" : "false"); });
-    var tab = plusUi.tab, ex = { spend: "шопинг 89 вчера", income: "бонус 1200 в пятницу", shared: "ужин 60 пополам, " + (sh && sh.partner ? sh.partner.name : "Саша") + " платила", cash: "кофе 4,5 из кошелька" }[tab];
+    var tab = plusUi.tab, ex = { spend: "шопинг 89 вчера", income: "бонус 1200 в пятницу", shared: "ужин 60 пополам, " + (sh && sh.partner ? sh.partner.name : "Саша") + " платила", cash: { move: "100 из кошелька в конверт", "in": "200 в кошелёк", out: "100 из кошелька", ext: "50 в кошелёк" }[plusUi.kind] || "кофе 4,5 из кошелька" }[tab];
     var body = m.querySelector("#plusBody");
     body.innerHTML = tpl("<label class='plus-lbl' for='plusQ'>Опиши в свободном формате</label><div class='plus-qw'><input id='plusQ' class='plus-q' autocomplete='off' placeholder='например: {ex}' value='{text}'><span class='plus-amt' id='plusAmt' aria-live='polite'></span></div>" +
       "<div class='plus-chips' id='plusChips'></div><div id='plusWhere'></div><button type='button' class='btn primary plus-go' id='plusGo'>Записать</button>{!foot}", {
         ex: ex, text: plusUi.text,
         foot: tab === "cash" && Cash.cashState().since ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button><a class='plus-more' href='#cash'>История и карманы ›</a></div>" : tab !== "cash" ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button>" + (tab === "shared" ? "<a class='plus-more' href='#shared'>Лента общих ›</a>" : "<a class='plus-more' href='#log'>История записей ›</a>") + "</div>" : "<a class='plus-more' href='#cash'>История и карманы ›</a>" });
     var q = body.querySelector("#plusQ"), tmr = null;
-    q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { plusUi.text = q.value; plusUi.over = {}; drawParsed(m); }, 200); };
+    q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { plusUi.text = q.value; plusUi.over = keepPockets(); drawParsed(m); }, 200); };
     q.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); plusUi.text = q.value; drawParsed(m); plusSave(m); } };
     // на телефоне шторка открывается по содержимому и становится высокой, когда нажимаешь на поле или печатаешь — и остаётся
     // такой до закрытия (иначе нажатие на чип снимает фокус, шторка сжимается и всё прыгает).
@@ -227,6 +228,20 @@
     if (!matchMedia("(pointer: coarse)").matches) setTimeout(function () { q.focus(); }, 60);
   }
 
+  // вид записи выбран руками — карманы, выбранные в чипах до суммы, при наборе не сбрасываются
+  function keepPockets() {
+    var o = plusUi.over, r = {};
+    if (plusUi.tab === "cash" && plusUi.kind) { if (o.from) r.from = o.from; if (o.to) r.to = o.to; }
+    return r;
+  }
+  // наличка: вид выбран кнопкой или чипом — он сильнее разбора фразы, а карманы из фразы остаются
+  function cashByKind(text, pockets, def, kind) {
+    var lead = { move: "переложила ", "in": "сняла ", ext: "получила " }[kind] || "", cc = K.parse(lead + text, pockets, def);
+    if (cc.kind === kind) return cc;
+    var needFrom = kind === "spend" || kind === "move" || kind === "out", needTo = kind === "move" || kind === "in" || kind === "ext";
+    return { kind: kind, cents: cc.cents, note: cc.note, from: needFrom ? cc.from || (kind === "move" ? null : cc.to) || def : null, to: needTo ? cc.to || (kind === "move" ? null : cc.from || def) : null };
+  }
+
   // что получилось из фразы с учётом правок в чипах
   function plusModel() {
     var tab = plusUi.tab, p = phParse(plusUi.text, tab === "shared" || tab === "cash"), o = plusUi.over, md = { tab: tab, cents: o.cents !== undefined ? o.cents : p.cents, date: o.date || p.date || E.todayISO() };
@@ -248,12 +263,14 @@
       md.mode = o.mode || defaultMode(md.cat, sw.full);
     } else if (tab === "cash") {
       var c = Cash.cashState(), pockets = c.pockets.filter(function (x) { return !x.archived; });
-      md.cash = plusUi.text.trim() ? K.parse(plusUi.text, pockets, c.defaultPocket) : null;
+      md.cash = plusUi.kind && pockets.length ? cashByKind(plusUi.text, pockets, c.defaultPocket, plusUi.kind) : plusUi.text.trim() ? K.parse(plusUi.text, pockets, c.defaultPocket) : null;
       if (md.cash) {
         md.cents = o.cents !== undefined ? o.cents : md.cash.cents; md.cash.date = md.date;
         // карман выбран руками в чипе «из / в» — сильнее разбора фразы
         if (o.from && (md.cash.kind === "spend" || md.cash.kind === "move" || md.cash.kind === "out")) md.cash.from = o.from;
         if (o.to && (md.cash.kind === "move" || md.cash.kind === "in" || md.cash.kind === "ext")) md.cash.to = o.to;
+        // переложить из кармана в него же нельзя: оставляем тот, что выбран руками, второй спрашиваем
+        if (md.cash.kind === "move" && md.cash.from && md.cash.from === md.cash.to) { if (o.to && !o.from) md.cash.from = null; else md.cash.to = null; }
       }
       // общая трата наличными: из своего евро-кармана, платила я. o.share: "no" | "equal" | "theirs" | "mine"
       md.canShare = !!(sh && md.cash && md.cash.kind === "spend" && md.cash.from && Cash.pocketCur(md.cash.from) === "€");
@@ -323,7 +340,7 @@
     var dateLbl = md.date === E.todayISO() ? "сегодня" : md.date === E.addDays(E.todayISO(), -1) ? "вчера" : new Date(md.date + "T12:00:00").toLocaleDateString("ru-RU", otherYear ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }).replace(/\s*г\.$/, "");
     var dateChip = plusChip(dateLbl + " ▾", md.date === E.todayISO() ? "soft" : otherYear || (pastOnly && md.date > E.todayISO()) ? "ask" : "", tpl("<input type='date' data-o='date' value='{d}'{!mx}>", { d: md.date, mx: pastOnly ? tpl(" max='{t}'", { t: E.todayISO() }) : "" }));
     var amtEl = m.querySelector("#plusAmt"); if (amtEl) { amtEl.textContent = ""; amtEl.className = "plus-amt"; }
-    if (!plusUi.text.trim()) { chips.innerHTML = ""; where.innerHTML = ""; return; }
+    if (!plusUi.text.trim() && !(md.tab === "cash" && md.cash)) { chips.innerHTML = ""; where.innerHTML = ""; return; }
     if (md.tab === "spend" || md.tab === "income") {
       html += plusChip(md.cents ? (md.tab === "income" ? "+" : "−") + E.fmt(md.cents, { cur: "€" }) : "сумма?", "strong" + (md.cents ? "" : " miss"));
       html += plusChip(catName(md.cat) + " ▾", md.catSure ? "" : "ask", tpl("<select data-o='cat' aria-label='{a}'>{!o}</select>", { a: md.catSure ? "Категория" : "Категорию не узнала — выбери", o: catOptions(md.cat, md.tab === "income" ? function (c) { return c.block === "income"; } : function (c) { return c.block !== "income" && c.block !== "savings"; }) }));
@@ -373,13 +390,13 @@
       var cs = Cash.cashState();
       if (!cs.pockets.length) { chips.innerHTML = ""; where.innerHTML = "<div class='pw-err'>Сначала заведи кошелёк и конверты — <a href='#cash'>это минута</a>.</div>"; return; }
       var cc = md.cash, kinds = { spend: "трата", move: "переложила", "in": "сняла с карты", out: "на карту", ext: "получила" };
-      html += plusChip(kinds[cc.kind] || "трата", "");
+      html += plusChip((kinds[cc.kind] || "трата") + " ▾", "", tpl("<select data-o='kind' aria-label='Что сделала'>{!o}</select>", { o: Object.keys(kinds).map(function (k) { return opt(k, kinds[k], k === cc.kind); }).join("") }));
       html += plusChip(md.cents ? (cc.kind === "spend" || cc.kind === "out" ? "−" : "") + E.fmt(md.cents, { cur: Cash.pocketCur(cc.from || cc.to) }) : "сумма?", "strong" + (md.cents ? "" : " miss"));
       // карман можно поменять руками: «из: кошелёк ▾» → конверт
       var live = cs.pockets.filter(function (p) { return !p.archived; }).sort(function (a, b) { return a.sort - b.sort; });
       // в списке — с остатком: «Конверт 2 · 120 €», номера конвертов по памяти не вспомнить
       var pocketSel = function (k, sel, lbl) { return plusChip(lbl + ": " + (sel ? Cash.pocketLabel(sel) : "?") + " ▾", sel ? "" : "ask", tpl("<select data-o='{k}' aria-label='{a}'>{!o}</select>", { k: k, a: k === "from" ? "Из какого кармана" : "В какой карман",
-        o: (sel ? "" : opt("", "выбери", true)) + live.map(function (p) { return opt(p.id, Cash.pocketLabel(p.id), p.id === sel); }).join("") })); };
+        o: (sel ? "" : opt("", "выбери", true)) + live.filter(function (p) { return k !== "to" || cc.kind !== "move" || !cc.from || p.id === sel || (p.id !== cc.from && Cash.pocketCur(p.id) === Cash.pocketCur(cc.from)); }).map(function (p) { return opt(p.id, Cash.pocketLabel(p.id), p.id === sel); }).join("") })); };
       if (cc.kind === "spend" || cc.kind === "move" || cc.kind === "out") html += pocketSel("from", cc.from, "из");
       if (cc.kind === "move" || cc.kind === "in" || cc.kind === "ext") html += pocketSel("to", cc.to, "в");
       var shOn = md.share !== "no";
@@ -437,6 +454,7 @@
     chips.querySelectorAll("[data-o]").forEach(function (el) {
       el.onchange = function () {
         var k = el.dataset.o, v = el.value;
+        if (k === "kind") { plusUi.kind = v; plusUi.over = plusUi.over.date ? { date: plusUi.over.date } : {}; drawParsed(m); return; }
         plusUi.over[k] = k === "paidByMe" ? v === "1" : v;
         // наличка: выбрала строку плана — значит, в план (если не «не в план»); «не в план» и обратно
         if (k === "cashPlanCat") plusUi.over.cashPlan = plusUi.over.cashEnv === "no" ? "" : v;
@@ -478,6 +496,8 @@
       var c = Cash.cashState(), cur = md.cash, k = cur.kind;
       if ((k === "spend" || k === "move" || k === "out") && !cur.from) { toast("Из какого кармана?"); return; }
       if ((k === "move" || k === "in" || k === "ext") && !cur.to) { toast("В какой карман?"); return; }
+      // сумма одна на оба кармана: 100 € не должны стать 100 ₽
+      if (k === "move" && Cash.pocketCur(cur.from) !== Cash.pocketCur(cur.to)) { toast("Карманы в разных валютах — выбери карман в той же"); return; }
       var ntx = { id: E.uid("t"), ts: Date.now(), date: md.date, kind: k, cents: md.cents, from: k === "in" || k === "ext" ? null : cur.from, to: k === "spend" || k === "out" ? null : cur.to, note: cur.note };
       var pcat = cashPlanCat(md), pw = E.weekOfDate(md.date), pys = pw && String(pw.year), inPlan = "";
       if (pcat && pw && state.years[pys] && !state.years[pys].archived) {

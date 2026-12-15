@@ -66,13 +66,13 @@
     var tot = splitSum(E.eur(cashEurTotal(), { dec: 2 }));
     // рубли и доллары в итог € не входят — говорим, где они, иначе итог выглядит неполным
     var other = pockets.filter(function (p) { return pocketCur(p.id) !== "€" && bal[p.id]; });
-    html += tpl("<section class='card cash-top'><div class='ct-row'><div class='ct-tx'><span class='ct-lbl'>Всего наличными</span><span class='ct-sum num'>{t0}<span class='c'>{t1}</span></span>{!oth}</div>{!btn}</div><div class='pk-grid'>{!tiles}</div>{!add}</section>", {
+    html += tpl("<section class='card cash-top'><div class='ct-row'><div class='ct-tx'><span class='ct-lbl'>Всего наличными</span><span class='ct-sum num'>{t0}<span class='c'>{t1}</span></span>{!oth}</div></div>{!btn}<div class='pk-grid'>{!tiles}</div>{!add}</section>", {
       t0: tot[0], t1: tot[1],
       oth: other.length ? tpl("<span class='ct-oth'>и {o}</span>", { o: other.map(function (p) { return E.fmt(bal[p.id], { cur: pocketCur(p.id) }) + " в «" + p.name + "»"; }).join(", ") }) : "",
-      btn: ro ? "" : "<button type='button' class='btn primary ct-add' id='cashAdd'>Записать</button>",
+      btn: ro ? "" : "<div class='ct-acts'><button type='button' class='btn primary' data-ck='spend'>Потратила</button>" + (pockets.length > 1 ? "<button type='button' class='btn' data-ck='move'>Переложила</button>" : "") + "<button type='button' class='btn' data-ck='in'>Сняла с карты</button></div>",
       tiles: pockets.map(function (p) {
-        return tpl("<button type='button' class='pk-t' data-pk='{id}'{!dis}><span class='pk-n'>{name}</span><b class='num'>{bal}</b></button>", {
-          id: p.id, dis: ro ? " disabled" : "", name: p.name, bal: E.fmt(bal[p.id] || 0, { cur: pocketCur(p.id) }) });
+        return tpl("<button type='button' class='pk-t' data-pk='{id}'{!dis}><span class='pk-n'>{name}</span><b class='num'>{bal}</b>{!re}</button>", {
+          id: p.id, dis: ro ? " disabled" : "", re: ro ? "" : "<span class='pk-re'>пересчитать</span>", name: p.name, bal: E.fmt(bal[p.id] || 0, { cur: pocketCur(p.id) }) });
       }).join(""),
       add: ro ? "" : "<button type='button' class='linkish pk-add' id='addPocket'>+ карман</button>" });
 
@@ -102,8 +102,8 @@
       var head = t.date !== lastD ? tpl("<li class='ch-day'>{d}</li>", { d: dayT(t.date) }) : ""; lastD = t.date;
       // удалить и «не из налички» — в окне записи, не крестиком в строке
       var edAttr = ro ? "" : t.own ? tpl(" ch-edit' data-edtx='{id}' tabindex='0' role='button", { id: t.id }) : t.shared ? tpl(" ch-edit' data-edsh='{id}' tabindex='0' role='button", { id: t.shared.id }) : "";
-      return head + tpl("<li class='ch-row{!ed}'><span class='ch-ic' aria-hidden='true'>{ic}</span><span class='ch-tx'><span class='ch-t'>{!title}</span><small>{sub}</small></span><span class='ch-v num {c}'>{v}</span></li>", {
-        ed: edAttr, ic: ic, title: title, sub: flow, c: v > 0 ? "pos" : "",
+      return head + tpl("<li class='ch-row{!ed}'><span class='ch-ic' aria-hidden='true'>{ic}</span><span class='ch-tx'><span class='ch-t'>{!title}</span><small>{sub}</small></span><span class='ch-v num {c}'>{v}</span>{!go}</li>", {
+        ed: edAttr, go: edAttr ? "<span class='arr' aria-hidden='true'>›</span>" : "", ic: ic, title: title, sub: flow, c: v > 0 ? "pos" : "",
         v: v === 0 ? E.fmt(t.cents, { cur: pocketCur(t.from) }) : E.fmt(v, { cur: pocketCur(t.from || t.to), plus: v > 0 }) });
     }).join("") + "</ul>" + (all.length > (ui.cashLimit || 60) ? "<button class='btn ghost sm cash-more' id='cashMore'>Показать ещё</button>" : "") :
       "<p class='empty'>Пока пусто. Наличные траты из «Мы», где платила ты, появятся здесь сами.</p>");
@@ -140,7 +140,7 @@
     });
     $main.querySelectorAll("[data-pk]").forEach(function (b) { b.onclick = function () { pocketSheet(c.pockets.find(function (x) { return x.id === b.dataset.pk; }), bal); }; });
     $main.querySelector("#addPocket").onclick = addPocketModal;
-    $main.querySelector("#cashAdd").onclick = function () { Plus.plusSheet("cash"); };
+    $main.querySelectorAll("[data-ck]").forEach(function (b) { b.onclick = function () { Plus.plusSheet("cash", false, b.dataset.ck); }; });
     var cw = $main.querySelector("#cashWait"); if (cw) cw.onclick = function () { waitSheet(np, sc); };
   };
 
