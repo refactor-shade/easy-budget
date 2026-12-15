@@ -327,7 +327,7 @@
         var q = el.dataset.q; ui.year = y; ui.week = w;
         if (q === "spend") spendModal();
         else if (q === "shared") go("#shared", function () { var b = document.getElementById("addExpBtn"); if (b) b.click(); });
-        else if (q === "cash") go("#cash", function () { var i = document.querySelector("#cashQ [name=q]"); if (i) { i.scrollIntoView({ block: "center" }); i.focus(); } });
+        else if (q === "cash") Plus.plusSheet("cash");
         else { ui.recWeek = finishedWeek() || { year: y, week: w }; go("#recon"); }
       };
     });
