@@ -1038,7 +1038,7 @@
       // валюта расчёта: по умолчанию — основная с долгом; сумма подставляется по выбранной
       var cur0 = balK[0] || "EUR", v = bal[cur0] || 0;
       modal(tpl("<div class='m-body'><h2>Рассчитаться</h2><p class='muted'>Перевод между вами меняет только баланс — в расходы он не попадает.</p><div class='form-grid'>" +
-        "<label class='f'>Кто переводит<select id='stW'>{!who}</select></label>{!curSel}<label class='f'>Сумма, <span id='stSign'>{sign}</span><input type='text' id='stA' value='{sum}' autofocus></label>" +
+        "<label class='f'>Кто переводит<select id='stW'>{!who}</select></label>{!curSel}<label class='f'><span>Сумма, <span id='stSign'>{sign}</span></span><input type='text' inputmode='decimal' id='stA' value='{sum}'></label>" +
         "<label class='f'>Дата<input type='date' id='stD' value='{d}' max='{d}'></label></div></div>" +
         "<div class='m-foot'><button class='btn ghost' data-act='cancel'>Отмена</button><button class='btn primary' data-act='ok'>Записать</button></div>", {
           who: o("partner", partner + " → мне", v > 0) + o("me", "я → " + partner, v < 0), sum: (Math.abs(v) / 100).toFixed(2).replace(".", ","), d: E.todayISO(), sign: sign$(cur0),
@@ -1088,7 +1088,7 @@
     };
   };
   // ---------- ввод общей траты как в Splitwise ----------
-  function expenseSheet(existing, pre) {
+  function expenseSheet(existing, pre, edit) {
     var partner = sh.partner ? sh.partner.name : "Партнёр", meName = sh.me.name;
     var o = function (v, l, sel) { return tpl("<option value='{v}'{!s}>{l}</option>", { v: v, l: l, s: sel ? " selected" : "" }); };
     var d = existing ? {
@@ -1097,131 +1097,113 @@
       mode: existing.split ? existing.split.mode : (existing.share * 2 === existing.cost || Math.abs(existing.share * 2 - existing.cost) <= 1 ? "equal" : "exact"),
       values: existing.split ? existing.split.values : { me: existing.share, partner: existing.cost - existing.share },
     } : Object.assign({ desc: "", cost: 0, currency: "EUR", cat: "Продукты", date: E.todayISO(), method: "card", note: "", paidByMe: true, kind: "expense", mode: "equal", values: {} }, pre || {});
-    var catTouched = !!existing || !!(pre && pre.cat), pane = "main";
+    var catTouched = !!existing || !!(pre && pre.cat);
+    // «не делим» — вся трата на том, кто не платил
+    var MODES = [["equal", "поровну"], ["full"], ["exact", "по суммам"], ["percent", "по процентам"], ["shares", "по долям"], ["adjust", "с поправкой"]];
+    var who = [["me", meName], ["partner", partner]];
     function money(c) { return E.fmt(c, { cur: d.currency === "EUR" ? "€" : d.currency, dec: 2 }); }
     function split() {
       if (d.mode === "full") return { me: d.paidByMe ? 0 : d.cost, partner: d.paidByMe ? d.cost : 0, error: null };
-      return S.computeSplit(d.cost, d.mode, d.values);
+      var sp = S.computeSplit(d.cost, d.mode, d.values);
+      if (!sp.error && (sp.me < 0 || sp.partner < 0)) sp.error = "Доля больше всей суммы";
+      return sp;
     }
-    function summary() {
-      var sp = split(), payer = d.paidByMe ? "я" : partner;
-      if (d.mode === "equal") return "Платил(а) " + payer + ", поровну";
-      if (d.mode === "full") return d.paidByMe ? "Платила я, всё на " + partner : "Платила " + partner + ", всё на мне";
-      var names = { exact: "точными суммами", percent: "по процентам", shares: "по долям", adjust: "с поправкой" };
-      return "Платил(а) " + payer + ", " + names[d.mode] + (sp.error ? " ⚠" : "");
+    var SIGN = { EUR: "€", RUB: "₽", USD: "$", GEL: "₾" };
+    function splitHtml() {
+      var unit = { exact: SIGN[d.currency] || d.currency, percent: "%", shares: "дол.", adjust: "+" }[d.mode];
+      return tpl("{!pay}{!mode}{!ppl}", { pay: xfRow("Платила", d.paidByMe ? "я" : partner, tpl("<select id='exPay' aria-label='Кто платил'>{!o}</select>", { o: [["me", "я"], ["partner", partner]].map(function (x) { return o(x[0], x[1], (x[0] === "me") === d.paidByMe); }).join("") })),
+        mode: xfRow("Делим", modeName(d.mode), tpl("<select id='exMode' aria-label='Как делим'>{!o}</select>", { o: MODES.map(function (x) { return o(x[0], modeName(x[0]), x[0] === d.mode); }).join("") })),
+        ppl: !unit ? "" : tpl("<div class='xf-ppl'>{!p}</div><p id='exRes' aria-live='polite'></p>", { p: who.map(function (p) {
+          return tpl("<label>{n}<span class='xf-val'><input class='pv' data-who='{w}' inputmode='decimal' placeholder='0' value='{v}'><i>{u}</i></span></label>", { n: p[0] === "me" ? "Я" : p[1], w: p[0], v: valShow(p[0]), u: unit });
+        }).join("") }) });
     }
-    function owesLine(paidByMe, mode) {
-      var c = d.cost || 0, sp = mode === "full" ? { me: paidByMe ? 0 : c, partner: paidByMe ? c : 0 } : S.computeSplit(c, "equal");
-      return paidByMe ? tpl("<span class='pos'>{p} должна тебе {v}</span>", { p: partner, v: money(sp.partner) }) : tpl("<span class='neg'>Ты должна {p} {v}</span>", { p: nameDative(partner), v: money(sp.me) });
+    function modeName(k) { return k === "full" ? (d.paidByMe ? "не делим, трата " + nameGen(partner) : "не делим, трата моя") : MODES.find(function (x) { return x[0] === k; })[1]; }
+    function valShow(w) {
+      var v = (d.values || {})[w];
+      if (v === undefined || v === null || v === "") return "";
+      return d.mode === "exact" || d.mode === "adjust" ? xfSum(v) || "0" : String(v).replace(".", ",");
+    }
+    function debt() {
+      var sp = split(), v = d.paidByMe ? sp.partner : sp.me;
+      return { error: sp.error, none: !v, mine: !d.paidByMe, who: !v ? "Никто никому не должен" : d.paidByMe ? partner + " должна тебе" : "Ты должна " + nameDative(partner), sum: money(v) };
+    }
+    function drawResult(m) { // только при своих долях: там видно, сходится ли деление
+      var el = m.querySelector("#exRes"), r = debt(); if (!el) return;
+      el.className = "xf-res" + (r.error ? " err" : ""); el.textContent = r.error || (r.none ? r.who : r.who + " " + r.sum);
+    }
+    function drawSplit(m) {
+      m.querySelector("#exSplit").innerHTML = splitHtml();
+      xfBindRows(m.querySelector("#exSplit"));
+      m.querySelector("#exPay").onchange = function () { d.paidByMe = this.value === "me"; drawSplit(m); m.querySelector("#exPay").focus(); };
+      m.querySelector("#exMode").onchange = function () {
+        d.mode = this.value; var half = Math.round(d.cost / 2);
+        d.values = d.mode === "percent" ? { me: 50, partner: 50 } : d.mode === "shares" ? { me: 1, partner: 1 } : d.mode === "exact" ? { me: half, partner: d.cost - half } : {};
+        drawSplit(m); m.querySelector("#exMode").focus();
+      };
+      m.querySelectorAll(".pv").forEach(function (inp) {
+        inp.oninput = function () {
+          var raw = inp.value.trim(), v;
+          try { v = raw === "" ? 0 : E.evalExpr(raw); } catch (err) { return; } // формула ещё не дописана
+          var w = inp.dataset.who, oth = w === "me" ? "partner" : "me", cents = d.mode === "exact" || d.mode === "adjust";
+          d.values = d.values || {}; d.values[w] = cents ? Math.round(v * 100) : v;
+          // точные суммы и проценты: второму — остаток
+          if (d.mode === "exact") d.values[oth] = d.cost - d.values[w];
+          if (d.mode === "percent") d.values[oth] = Math.round((100 - v) * 100) / 100;
+          if (d.mode === "exact" || d.mode === "percent") m.querySelector(".pv[data-who=" + oth + "]").value = valShow(oth);
+          drawResult(m);
+        };
+      });
+      drawResult(m);
+    }
+    function view() {
+      var r = debt(), how = (d.paidByMe ? "Платила ты, " : "Платила " + partner + ", ") + modeName(d.mode);
+      xfView({ title: d.desc || "Без описания", sum: xfSum(d.cost) || "0", sign: SIGN[d.currency] || d.currency, note: d.note,
+        meta: xfDate(d.date) + ", " + (d.kind === "refund" ? "возврат долга, не в расходы" : String(catLabel(d.cat)).toLowerCase()) + (d.method === "cash" ? ", наличными" : ""),
+        debt: { mine: r.mine && !r.none, how: how, who: r.who, sum: r.none ? "" : r.sum } }, draw, remove);
+    }
+    function remove() {
+      askConfirm("Удалить «" + existing.desc + "» у обоих?", "Удалить", function () {
+        var row = (sh.rows || []).find(function (r) { return r.id === existing.id; });
+        closeModal(); Store.deleteShared(existing.id).then(loadShared).then(function () {
+          render();
+          if (row) pushUndo({ label: "Трата «" + existing.desc + "» удалена", revert: function () { return Store.insertShared([row]).then(loadShared); } });
+        });
+      });
     }
     function draw() {
-      var html;
-      if (pane === "main") {
-        html = tpl("<div class='sheet-head'><button class='btn ghost' data-act='cancel'>Отмена</button><b>{title}</b><button class='btn ghost save' data-act='save'>Сохранить</button></div>" +
-          "<div class='m-body sheet-body'><div class='with'>С тобой: <span class='chip on'>{p}</span></div>" +
-          "<label class='big-field'><span class='ic'>✎</span><input id='exDesc' placeholder='Описание' value='{desc}' autocomplete='off'></label>" +
-          "<label class='big-field amount'><select id='exCur' aria-label='Валюта'>{!cur}</select><input id='exCost' inputmode='decimal' placeholder='0,00' value='{cost}'></label>" +
-          "<div class='center'><button class='btn split-pill' data-act='split'>{sum}</button></div>" +
-          "<div class='sheet-meta'><label class='f'>Дата<input type='date' id='exDate' value='{date}' max='{today}'></label><label class='f'>Категория<select id='exCat'>{!cats}</select></label>" +
-          "<label class='f'>Способ<select id='exMethod'>{!meth}</select></label><label class='f' style='grid-column:1/-1'>Заметка<input id='exNote' value='{note}' placeholder='необязательно'></label></div>{!ed}</div>", {
-            title: existing ? "Трата" : "Новая трата", p: partner, desc: d.desc, cost: d.cost ? String(d.cost / 100).replace(".", ",") : "", sum: summary(), date: d.date, today: E.todayISO(), note: d.note,
-            cur: ["EUR", "RUB", "USD", "GEL"].map(function (c) { return tpl("<option{!s}>{c}</option>", { s: c === d.currency ? " selected" : "", c: c }); }).join(""),
-            cats: sharedCats().map(function (c) { return o(c, catLabel(c), c === d.cat); }).join(""),
-            meth: o("card", "карта", d.method !== "cash") + o("cash", "наличные", d.method === "cash"),
-            ed: existing ? tpl("<div class='row' style='margin-top:14px'><label class='row small'><input type='checkbox' id='exRefund'{!on}> это возврат долга — в расходы не пойдёт</label><span class='spacer'></span><button class='btn ghost danger' data-act='delete'>Удалить</button></div>", { on: d.kind === "refund" ? " checked" : "" }) : "" });
-      } else if (pane === "quick") {
-        var opts = [["me", "equal", "Платила я, поровну"], ["me", "full", "Платила я, всё на " + partner], ["partner", "equal", "Платила " + partner + ", поровну"], ["partner", "full", "Платила " + partner + ", всё на мне"]];
-        html = tpl("<div class='sheet-head'><button class='btn ghost' data-act='back'>‹ Назад</button><b>Как делим?</b><span style='width:70px'></span></div><div class='sheet-body'>{!opts}<div class='center' style='padding:16px'><button class='btn' data-act='more'>Больше вариантов</button></div></div>", {
-          opts: opts.map(function (x, i) {
-            var on = (x[0] === "me") === d.paidByMe && d.mode === x[1];
-            return tpl("<button class='opt{on}' data-q='{i}'><span><b>{t}</b><br>{!owes}</span>{!chk}</button>", { on: on ? " on" : "", i: i, t: x[2], owes: owesLine(x[0] === "me", x[1]), chk: on ? "<span class='check'>✓</span>" : "" });
-          }).join("") });
-        pane_opts = opts;
-      } else {
-        var modes = [["equal", "=", "Поровну"], ["exact", "1,23", "Точные суммы"], ["percent", "%", "Проценты"], ["shares", "▥", "Доли"], ["adjust", "+/−", "Поправка"]];
-        var m = d.mode === "full" ? "exact" : d.mode;
-        if (d.mode === "full") { d.mode = "exact"; d.values = { me: d.paidByMe ? 0 : d.cost, partner: d.paidByMe ? d.cost : 0 }; }
-        var sp = split(), unit = { exact: "€", percent: "%", shares: "доли", adjust: "+ €" }[m];
-        var hint = { equal: "Сумма делится пополам.", exact: "Укажи, сколько точно должен каждый.", percent: "Проценты в сумме — 100%.", shares: "Например, 2 ночи → 2 доли.", adjust: "Укажи, кто должен больше; остальное — поровну." }[m];
-        function inVal(who) {
-          var v = (d.values || {})[who];
-          if (v === undefined || v === null || v === "") return "";
-          return (m === "exact" || m === "adjust") ? String(v / 100).replace(".", ",") : String(v).replace(".", ",");
-        }
-        html = tpl("<div class='sheet-head'><button class='btn ghost' data-act='quick'>‹ Назад</button><b>Деление</b><button class='btn ghost save' data-act='done'>Готово</button></div><div class='sheet-body'>" +
-          "<div class='row' style='justify-content:center;margin-bottom:12px'>Платил(а): <div class='seg'><button data-payer='me' class='{a}'>{me}</button><button data-payer='partner' class='{b}'>{p}</button></div></div>" +
-          "<div class='modes'>{!modes}</div><p class='center small muted'><b>{mname}</b><br>{hint}</p>{!people}<div class='split-foot {err}'>{foot}</div></div>", {
-            a: d.paidByMe ? "on" : "", b: !d.paidByMe ? "on" : "", me: meName, p: partner, mname: modes.find(function (x) { return x[0] === m; })[2], hint: hint,
-            err: sp.error ? "neg" : "", foot: sp.error ? sp.error : "✓ " + money(d.cost) + " распределено",
-            modes: modes.map(function (x) { return tpl("<button data-mode='{0}' class='{on}' title='{2}'>{1}</button>", { 0: x[0], 1: x[1], 2: x[2], on: x[0] === m ? "on" : "" }); }).join(""),
-            people: [["me", meName], ["partner", partner]].map(function (p) {
-              return tpl("<div class='person'><div><b>{n}</b><div class='small muted'>{v}</div></div>{!inp}</div>", { n: p[1], v: money(sp[p[0]]),
-                inp: m === "equal" ? "" : tpl("<label class='row'>{plus}<input class='pv' data-who='{who}' inputmode='decimal' placeholder='0' value='{val}'><span class='small muted'>{unit}</span></label>", { plus: m === "adjust" ? "+" : "", who: p[0], val: inVal(p[0]), unit: unit }) });
-            }).join("") });
-      }
-      modal(html, bind);
+      var cats = sharedCats().map(function (c) { return o(c, catLabel(c), c === d.cat && d.kind !== "refund"); }).join("") + (existing ? o("_refund", "возврат долга, не в расходы", d.kind === "refund") : "");
+      modal(tpl("<div class='m-body xf'><input class='xf-title' id='exDesc' aria-label='Что это' placeholder='Что это' value='{desc}' autocomplete='off'{!af}>" +
+        "<div class='xf-sum ed'><input id='exCost' inputmode='decimal' aria-label='Сумма' placeholder='0' value='{cost}'><span class='xf-cur' id='exCurS'>{sign}</span></div>" +
+        "<div class='xf-rows'>{!date}{!cat}<div id='exSplit'></div><button type='button' class='xf-row' id='exMore' aria-expanded='false'><span>Ещё</span><span class='xf-meta'>{more}</span></button>" +
+        "<div id='exExtra' hidden>{!meth}{!cur}<label class='xf-row'><span>Заметка</span><input class='xf-notein' id='exNote' placeholder='необязательно' value='{note}'></label></div></div>" +
+        "<div class='xf-btns'><button type='button' class='btn primary xf-go' data-act='save'>{ok}</button></div></div>", {
+          desc: d.desc, cost: xfSum(d.cost), af: existing ? "" : " autofocus", sign: SIGN[d.currency] || d.currency, ok: existing ? "Сохранить" : "Записать", note: d.note,
+          more: (d.method === "cash" ? "наличными" : "картой") + ", валюта, заметка",
+          date: xfRow("Дата", xfDate(d.date), tpl("<input type='date' id='exDate' aria-label='Дата' value='{date}' max='{today}'>", { date: d.date, today: E.todayISO() })),
+          cat: xfRow("Категория", d.kind === "refund" ? "возврат долга, не в расходы" : catLabel(d.cat), tpl("<select id='exCat' aria-label='Категория'>{!cats}</select>", { cats: cats })),
+          meth: xfRow("Чем платили", d.method === "cash" ? "наличными" : "картой", tpl("<select id='exMethod' aria-label='Чем платили'>{!m}</select>", { m: [["card", "картой"], ["cash", "наличными"]].map(function (x) { return o(x[0], x[1], (x[0] === "cash") === (d.method === "cash")); }).join("") })),
+          cur: xfRow("Валюта", d.currency, tpl("<select id='exCur' aria-label='Валюта'>{!c}</select>", { c: ["EUR", "RUB", "USD", "GEL"].map(function (c) { return o(c, c, c === d.currency); }).join("") })) }), bind);
     }
-    var pane_opts = null;
     function readMain(m) {
-      if (!m.querySelector("#exDesc")) return true;
       d.desc = m.querySelector("#exDesc").value.trim();
       try { d.cost = E.exprCents(m.querySelector("#exCost").value) || 0; } catch (err) { toast("Ошибка в сумме"); return false; }
-      d.currency = m.querySelector("#exCur").value; d.date = m.querySelector("#exDate").value; d.cat = m.querySelector("#exCat").value;
+      d.currency = m.querySelector("#exCur").value; d.date = m.querySelector("#exDate").value; var cv = m.querySelector("#exCat").value;
+      if (cv === "_refund") d.kind = "refund"; else { d.cat = cv; if (d.kind === "refund") d.kind = "expense"; }
       d.method = m.querySelector("#exMethod").value; d.note = m.querySelector("#exNote").value.trim();
-      var rf = m.querySelector("#exRefund"); if (rf) d.kind = rf.checked ? "refund" : (d.kind === "refund" ? "expense" : d.kind);
       return true;
     }
     function bind(m) {
-      m.classList.add("sheet");
+      m.classList.add("xf-win"); xfBind(m);
       var q = function (sel) { return m.querySelector(sel); };
-      if (q("[data-act=cancel]")) q("[data-act=cancel]").onclick = closeModal;
-      var desc = q("#exDesc");
-      if (desc) {
-        if (!existing) setTimeout(function () { desc.focus(); }, 40);
-        desc.addEventListener("input", function () { if (!catTouched) q("#exCat").value = S.guessCategory(desc.value, null, sh.learned); });
-        q("#exCat").addEventListener("change", function () { catTouched = true; });
-        q("#exCost").addEventListener("input", function () { try { d.cost = E.exprCents(q("#exCost").value) || 0; q("[data-act=split]").textContent = summary(); } catch (err) {} });
-      }
-      if (q("[data-act=split]")) q("[data-act=split]").onclick = function () { if (!readMain(m)) return; pane = "quick"; draw(); };
-      if (q("[data-act=back]")) q("[data-act=back]").onclick = function () { pane = "main"; draw(); };
-      if (q("[data-act=quick]")) q("[data-act=quick]").onclick = function () { pane = "quick"; draw(); };
-      if (q("[data-act=more]")) q("[data-act=more]").onclick = function () { pane = "more"; draw(); };
-      m.querySelectorAll("[data-q]").forEach(function (b) {
-        b.onclick = function () { var o = pane_opts[Number(b.dataset.q)]; d.paidByMe = o[0] === "me"; d.mode = o[1]; d.values = {}; pane = "main"; draw(); };
+      q("#exMore").onclick = function () { this.hidden = true; q("#exExtra").hidden = false; q("#exMethod").focus(); };
+      q("#exDesc").addEventListener("input", function () {
+        if (catTouched) return;
+        q("#exCat").value = S.guessCategory(q("#exDesc").value, null, sh.learned); q("#exCat").parentNode.querySelector(".xf-cl").textContent = catLabel(q("#exCat").value);
       });
-      m.querySelectorAll("[data-payer]").forEach(function (b) { b.onclick = function () { d.paidByMe = b.dataset.payer === "me"; draw(); }; });
-      m.querySelectorAll("[data-mode]").forEach(function (b) {
-        b.onclick = function () {
-          d.mode = b.dataset.mode;
-          d.values = d.mode === "percent" ? { me: 50, partner: 50 } : d.mode === "shares" ? { me: 1, partner: 1 } : d.mode === "exact" ? { me: Math.round(d.cost / 2), partner: d.cost - Math.round(d.cost / 2) } : {};
-          draw();
-        };
-      });
-      m.querySelectorAll(".pv").forEach(function (inp) {
-        inp.addEventListener("change", function () {
-          var raw = inp.value.trim(), v;
-          try { v = raw === "" ? 0 : E.evalExpr(raw); } catch (err) { toast("Ошибка: " + err.message); return; }
-          d.values = d.values || {};
-          d.values[inp.dataset.who] = (d.mode === "exact" || d.mode === "adjust") ? Math.round(v * 100) : v;
-          // точные суммы: второй получает остаток автоматически, если его ещё не трогали
-          if (d.mode === "exact") { var other = inp.dataset.who === "me" ? "partner" : "me"; if (!inp.dataset.both) d.values[other] = d.cost - d.values[inp.dataset.who]; }
-          if (d.mode === "percent") { var o2 = inp.dataset.who === "me" ? "partner" : "me"; d.values[o2] = Math.round((100 - v) * 100) / 100; }
-          draw();
-        });
-      });
-      if (q("[data-act=done]")) q("[data-act=done]").onclick = function () {
-        var sp = split(); if (sp.error) { toast(sp.error); return; }
-        pane = "main"; draw();
-      };
-      if (q("[data-act=delete]")) q("[data-act=delete]").onclick = function () {
-        askConfirm("Удалить «" + existing.desc + "» у обоих?", "Удалить", function () {
-          var row = (sh.rows || []).find(function (r) { return r.id === existing.id; });
-          closeModal(); Store.deleteShared(existing.id).then(loadShared).then(function () {
-            render();
-            if (row) pushUndo({ label: "Трата «" + existing.desc + "» удалена", revert: function () { return Store.insertShared([row]).then(loadShared); } });
-          });
-        });
-      };
+      q("#exCat").addEventListener("change", function () { catTouched = true; });
+      q("#exCost").addEventListener("input", function () { try { d.cost = E.exprCents(q("#exCost").value) || 0; } catch (err) { return; } drawResult(m); });
+      q("#exCur").addEventListener("change", function () { d.currency = q("#exCur").value; q("#exCurS").textContent = SIGN[d.currency]; drawSplit(m); });
+      drawSplit(m);
       if (q("[data-act=save]")) q("[data-act=save]").onclick = function () {
         if (!readMain(m)) return;
         if (!d.desc) { toast("Добавь описание"); q("#exDesc").focus(); return; }
@@ -1242,7 +1224,7 @@
           .catch(function (err) { btn.disabled = false; toast("Не сохранилось: " + err.message); });
       };
     }
-    draw();
+    if (existing && !edit) view(); else draw();
   }
 
   function covRow(label, cov, k) { return tpl("<tr><td>{l}</td>{!cells}</tr>", { l: label, cells: cov.map(function (c) { return tpl("<td class='n'>{v}</td>", { v: c[k] ? E.fmt(rnd(c[k])) : "" }); }).join("") }); }

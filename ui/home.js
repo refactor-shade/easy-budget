@@ -201,8 +201,8 @@
     if (cs && cs.pockets && cs.pockets.length) {
       var cb = K.balances(cs, Cash.cashLines()), cps = cs.pockets.filter(function (p) { return !p.archived; }).sort(function (a, b) { return a.sort - b.sort; });
       var cTot = split(eur(Cash.cashEurTotal()));
-      html += tpl("<a class='card a-cash hm-cash' href='#cash'><span class='hm-row'><h2>Наличка</h2><span class='hm-mid num'>{t0}<span class='c'>{t1}</span></span></span><span class='sr-only'>{line}</span>" +
-        "<span class='hm-tiles'>{!tiles}</span><span class='hm-more'>История и карманы ›</span></a>", {
+      html += tpl("<a class='card a-cash hm-cash' href='#cash'><span class='hm-row'><h2>Наличка</h2><span class='hm-all'>История ›</span></span><span class='hm-mid num'>{t0}<span class='c'>{t1}</span></span><span class='sr-only'>{line}</span>" +
+        "<span class='hm-tiles'>{!tiles}</span></a>", {
           t0: cTot[0], t1: cTot[1],
           line: cps.slice(0, 3).map(function (p) { return p.name + ": " + E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id), dec: 0 }); }).join(" · ") + (cps.length > 3 ? " · ещё " + (cps.length - 3) : ""),
           tiles: cps.slice(0, 4).map(function (p) { return tpl("<span class='hm-tile'><small>{n}</small><b class='num'>{v}</b></span>", { n: p.name, v: E.fmt(cb[p.id] || 0, { cur: Cash.pocketCur(p.id) }) }); }).join("") });
@@ -242,9 +242,9 @@
 
     html += "<p class='home-help small muted'>Впервые здесь или что-то непонятно? <a href='#help'>Как это работает</a></p></div>";
     $main.innerHTML = html;
-    // на компьютере — две независимые колонки, без пустот между строками: слева сверка, наличка, месяц; справа дела и неделя
+    // на компьютере — две независимые колонки, без пустот между строками: слева сверка, дела, наличка; справа план недели и под ним месяц, как на телефоне (15 дек)
     var hg = $main.querySelector(".hm-grid");
-    if (hg) [[".hm-rec", ".hm-cash", ".hm-month"], [".hm-todo", ".hm-week"]].forEach(function (sel) {
+    if (hg) [[".hm-rec", ".hm-todo", ".hm-cash"], [".hm-week", ".hm-month"]].forEach(function (sel) {
       var col = document.createElement("div"); col.className = "hm-col";
       sel.forEach(function (q) { var el = hg.querySelector(":scope > " + q); if (el) col.appendChild(el); });
       if (col.children.length) hg.appendChild(col);

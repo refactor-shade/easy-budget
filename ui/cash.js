@@ -124,7 +124,7 @@
             why: ex.method === "cash" ? "" : ". Попала сюда из-за «нал / кеш» в описании",
             opts: act.map(function (p) { return tpl("<option value='{id}'{!s}>{name}</option>", { id: p.id, s: p.id === t.from ? " selected" : "", name: p.name }); }).join("") }), function (m) {
           m.querySelector("[data-act=x]").onclick = closeModal;
-          m.querySelector("[data-act=ex]").onclick = function () { closeModal(); Us.expenseSheet(ex); };
+          m.querySelector("[data-act=ex]").onclick = function () { Us.expenseSheet(ex, null, true); };
           m.querySelector("[data-act=ok]").onclick = function () {
             var v = m.querySelector("#shP").value; closeModal();
             if (v === "none") { unShared(ex.id); return; }
@@ -149,7 +149,7 @@
     if (!p) return;
     var c = cashState(), id = p.id, now = bal[id] || 0;
     modal(tpl("<div class='m-body pk-sheet'><h2>{name}</h2><p class='small muted' style='margin:2px 0 0'>По учёту — {now}</p>" +
-      "<label class='f' style='margin-top:14px'>Сколько на самом деле<input id='rcV' inputmode='decimal' value='{v}'></label><div class='kv rc-diff'><span>Разница</span><b id='rcD'>0</b></div>" +
+      "<label class='f' style='margin-top:14px'>Сколько на самом деле<input id='rcV' inputmode='decimal' value='{v}' autofocus></label><div class='kv rc-diff'><span>Разница</span><b id='rcD'>0</b></div>" +
       "<p class='small muted' style='margin:4px 0 0'>Разница запишется как «пересчёт», без категории. Не нужно вспоминать каждую мелочь :)</p>" +
       "<div class='pk-set'><div class='form-grid'><label class='f'>Название<input id='pkN' value='{name}'></label><label class='f'>Валюта<select id='pkC'>{!cur}</select></label>" +
       "<label class='row small' style='grid-column:1/-1'><input type='checkbox' id='pkD'{!def}> По умолчанию: сюда идут траты, где не указано откуда, и наличные из «Мы»</label></div></div></div>" +
@@ -179,7 +179,7 @@
   }
   function addPocketModal() {
     var c = cashState();
-    modal("<form class='m-body' id='pkF'><h2>Новый карман</h2><div class='form-grid' style='margin-top:12px'><label class='f'>Название<input name='n' placeholder='например, Конверт на отпуск' required></label>" +
+    modal("<form class='m-body' id='pkF'><h2>Новый карман</h2><div class='form-grid' style='margin-top:12px'><label class='f'>Название<input name='n' placeholder='например, Конверт на отпуск' required autofocus></label>" +
       "<label class='f'>Сколько в нём сейчас<input name='v' inputmode='decimal' placeholder='0'></label><label class='f'>Валюта<select name='c'><option>EUR</option><option>USD</option><option>RUB</option></select></label></div><button type='submit' hidden></button></form>" +
       "<div class='m-foot'><button class='btn ghost' data-act='x'>Отмена</button><button class='btn primary' data-act='ok'>Добавить</button></div>", function (m) {
       var f = m.querySelector("#pkF");
@@ -230,27 +230,32 @@
     return what + " Баланс кармана пересчитается.";
   }
   // Правка записи налички: сумма, карманы, дата, описание. Если трата уже в плане — разница по сумме идёт туда же.
-  function cashEditModal(t) {
+  function cashEditModal(t, edit) {
     if (!t) return;
     var c = cashState(), pockets = c.pockets.filter(function (p) { return !p.archived || p.id === t.from || p.id === t.to; });
     var k = t.kind, needFrom = k === "spend" || k === "move" || k === "out", needTo = k === "move" || k === "in" || k === "ext" || k === "adjust";
-    var opts = function (sel) { return pockets.map(function (p) { return tpl("<option value='{id}'{!s}>{name}</option>", { id: p.id, s: p.id === sel ? " selected" : "", name: pocketLabel(p.id) }); }).join(""); };
     var kind = (K.KINDS.find(function (x) { return x.id === k; }) || { name: "пересчёт" }).name;
-    modal(tpl("<div class='m-body'><h2>{kind}</h2><div class='form-grid' style='margin-top:10px'><label class='f'>Сумма<input name='ec' inputmode='decimal' value='{sum}'></label>{!from}{!to}" +
-      "<label class='f'>Дата<input type='date' name='ed' value='{date}' max='{today}'></label><label class='f' style='grid-column:1/-1'>Что это<input name='en' value='{note}'></label></div>{!plan}" +
-      "</div><div class='m-foot'><button class='btn ghost danger' data-act='del'>Удалить</button><span class='spacer'></span><button class='btn ghost' data-act='x'>Отмена</button><button class='btn primary' data-act='ok'>Сохранить</button></div>", {
-        kind: kind.charAt(0).toUpperCase() + kind.slice(1), sum: String(t.cents / 100).replace(".", ","), date: t.date, today: E.todayISO(), note: t.note || "",
-        from: needFrom ? tpl("<label class='f'>Откуда<select name='ef'>{!o}</select></label>", { o: opts(t.from) }) : "",
-        to: needTo ? tpl("<label class='f'>Куда<select name='et'>{!o}</select></label>", { o: opts(t.to) }) : "",
-        plan: t.plan ? tpl("<p class='small muted' style='margin:10px 0 0'>Эта трата в плане: «{cat}», {wk}. Новая сумма поправит и план.</p>", { cat: catName(t.plan.cat), wk: shortWeek(t.plan.year, t.plan.week) }) : "" }), function (m) {
-      var g = function (n) { var el = m.querySelector("[name=" + n + "]"); return el ? el.value : undefined; };
-      m.querySelector("[data-act=x]").onclick = closeModal;
-      m.querySelector("[data-act=del]").onclick = function () {
+    var title = t.note || kind.charAt(0).toUpperCase() + kind.slice(1), cur = pocketCur(needFrom ? t.from : t.to), q = function (id) { return "«" + pocketName(id) + "»"; };
+    var planNote = t.plan ? "В плане: «" + catName(t.plan.cat) + "», " + shortWeek(t.plan.year, t.plan.week) + "." : "";
+    if (!edit) {
+      var flow = k === "spend" ? "карман " + q(t.from) : k === "move" ? q(t.from) + " → " + q(t.to) : k === "in" ? "с карты → " + q(t.to) : k === "out" ? q(t.from) + " → на карту" : "карман " + q(t.to);
+      xfView({ title: title.charAt(0).toUpperCase() + title.slice(1), sum: xfSum(t.cents) || "0", sign: cur, meta: xfDate(t.date) + ", " + flow, note: planNote }, function () { cashEditModal(t, true); }, function () {
         askConfirm(cashDelText(t), "Удалить", function () {
           var inPlan = unplanCash(t);
           c.tx = c.tx.filter(function (x) { return x.id !== t.id; }); closeModal(); changed(); toast(inPlan ? "Удалено — и из Плана" : "Запись удалена");
         });
-      };
+      });
+      return;
+    }
+    var pick = function (n, l, sel) { return xfRow(l, pocketLabel(sel), tpl("<select name='{n}' aria-label='{a}'>{!o}</select>", { n: n, a: l, o: pockets.map(function (p) { return tpl("<option value='{id}'{!s}>{name}</option>", { id: p.id, s: p.id === sel ? " selected" : "", name: pocketLabel(p.id) }); }).join("") })); };
+    modal(tpl("<div class='m-body xf'><input class='xf-title' name='en' aria-label='Что это' placeholder='Что это' value='{note}'><div class='xf-sum ed'><input name='ec' inputmode='decimal' aria-label='Сумма' value='{sum}'><span class='xf-cur'>{cur}</span></div>" +
+      "<div class='xf-rows'>{!date}{!from}{!to}</div>{!plan}<div class='xf-btns'><button type='button' class='btn primary xf-go' data-act='ok'>Сохранить</button></div></div>", {
+        sum: xfSum(t.cents), cur: cur, note: t.note || "",
+        date: xfRow("Дата", xfDate(t.date), tpl("<input type='date' name='ed' aria-label='Дата' value='{date}' max='{today}'>", { date: t.date, today: E.todayISO() })),
+        from: needFrom ? pick("ef", "Откуда", t.from) : "", to: needTo ? pick("et", "Куда", t.to) : "",
+        plan: planNote ? tpl("<p class='xf-note'>{p} Новая сумма поправит и план.</p>", { p: planNote }) : "" }), function (m) {
+      m.classList.add("xf-win"); xfBind(m);
+      var g = function (n) { var el = m.querySelector("[name=" + n + "]"); return el ? el.value : undefined; };
       m.querySelector("[data-act=ok]").onclick = function () {
         var v; try { v = E.exprCents(g("ec") || ""); } catch (e) { v = null; }
         if (!v) { toast("Впиши сумму"); return; }

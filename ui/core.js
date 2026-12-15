@@ -629,7 +629,7 @@ function isNow(year, w) { var wk = E.weekOfDate(E.todayISO()); return wk && Stri
 var $modal = document.getElementById("modal");
 // маленькое окно с одним полем вместо системного prompt()
 function textModal(title, value, onOk, placeholder) {
-  modal(tpl("<form class='m-body' id='tmF'><h2>{t}</h2><label class='f' style='margin-top:12px'><input name='v' value='{v}' placeholder='{p}' required></label><button type='submit' hidden></button></form>", { t: title, v: value || "", p: placeholder || "" }) +
+  modal(tpl("<form class='m-body' id='tmF'><h2>{t}</h2><label class='f' style='margin-top:12px'><input name='v' value='{v}' placeholder='{p}' required autofocus></label><button type='submit' hidden></button></form>", { t: title, v: value || "", p: placeholder || "" }) +
     "<div class='m-foot'><button class='btn ghost' data-act='x'>Отмена</button><button class='btn primary' data-act='ok'>Сохранить</button></div>", function (m) {
     var f = m.querySelector("#tmF"), ok = function (e) { if (e) e.preventDefault(); var v = f.v.value.trim(); closeModal(); onOk(v); };
     f.onsubmit = ok; m.querySelector("[data-act=ok]").onclick = ok; m.querySelector("[data-act=x]").onclick = closeModal;
@@ -647,10 +647,49 @@ function modal(html, onReady) {
   // имя окна для диктора — его заголовок
   var mh = $modal.querySelector("h2");
   if (mh) { mh.id = mh.id || "mTitle"; $modal.setAttribute("aria-labelledby", mh.id); } else $modal.removeAttribute("aria-labelledby");
+  $modal.tabIndex = -1;
   if (!$modal.open) $modal.showModal();
-  var f = $modal.querySelector("[autofocus]") || $modal.querySelector("input,select");
-  if (f) setTimeout(function () { f.focus(); if (f.select) f.select(); }, 30);
+  // на телефоне клавиатура сама открывается только там, где окно открывают ради ввода (autofocus): иначе она закрывает пол-окна.
+  // Без поля фокус — на самом окне, а не на первой ссылке (вокруг неё появлялась рамка)
+  var touch = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  var f = $modal.querySelector("[autofocus]") || (touch ? null : $modal.querySelector("input,select"));
+  if (f) setTimeout(function () { f.focus(); if (f.select) f.select(); }, 30); else $modal.focus();
   if (onReady) onReady($modal);
+}
+// Окно записи (общая трата и наличка): сначала просмотр без полей — клавиатуре не из-за чего всплывать, — потом «Изменить» (макет утверждён 15 дек)
+function xfView(v, onEdit, onDelete) {
+  modal(tpl("<div class='m-body xf'><h2>{title}</h2><div class='xf-sum'>{sum}<span class='xf-cur'>{sign}</span></div><p class='xf-meta'>{meta}</p>{!note}{!debt}" +
+    "<div class='xf-btns'><button type='button' class='btn primary xf-go' data-act='edit'>Изменить</button><button type='button' class='xf-del' data-act='del'>Удалить</button></div></div>", {
+      title: v.title, sum: v.sum, sign: v.sign, meta: v.meta, note: v.note ? tpl("<p class='xf-meta'>{n}</p>", { n: v.note }) : "",
+      debt: v.debt ? tpl("<div class='xf-debt {c}'><span><span class='xf-meta'>{how}</span><br>{who}</span><b>{sum}</b></div>", { c: v.debt.mine ? "owe" : "lent", how: v.debt.how, who: v.debt.who, sum: v.debt.sum }) : "" }), function (m) {
+    m.classList.add("xf-win");
+    m.querySelector("[data-act=edit]").onclick = onEdit; m.querySelector("[data-act=del]").onclick = onDelete;
+  });
+}
+// строка правки: подпись слева, значение справа; системный выбор (список, дата) лежит поверх строки
+function xfRow(label, value, inner) { return tpl("<label class='xf-row'><span>{l}</span><span class='xf-cl'>{v}</span>{!inp}</label>", { l: label, v: value, inp: inner }); }
+function xfDate(iso) { return iso === E.todayISO() ? "сегодня" : dayGen(iso) + (iso.slice(0, 4) === E.todayISO().slice(0, 4) ? "" : " " + iso.slice(0, 4)); }
+function xfSum(cents) { return cents ? (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)).replace(".", ",") : ""; }
+function xfBind(m) {
+  var s = m.querySelector(".xf-sum input"), cx = document.createElement("canvas").getContext("2d"), fit = function () {
+    cx.font = getComputedStyle(s).font; s.style.width = Math.ceil(cx.measureText(s.value || "0").width - s.value.length) + 3 + "px"; // валюта стоит сразу за числом
+  };
+  s.addEventListener("input", fit); fit();
+  m.querySelector(".xf-sum").addEventListener("click", function (e) { if (e.target === this) s.focus(); });
+  // как во «Внести»: после касания поля окно вырастает вверх, клавиатура закрывает только низ
+  var touched = false;
+  m.querySelectorAll(".xf-sum input, .xf-title, .xf-notein").forEach(function (el) {
+    el.addEventListener("pointerdown", function () { touched = true; });
+    el.addEventListener("focus", function () { if (touched) m.classList.add("xf-typing"); });
+    el.addEventListener("input", function () { m.classList.add("xf-typing"); });
+  });
+  xfBindRows(m);
+}
+// выбранное значение сразу видно в строке
+function xfBindRows(m) {
+  m.querySelectorAll(".xf-row select, .xf-row input[type=date]").forEach(function (el) {
+    el.addEventListener("change", function () { el.parentNode.querySelector(".xf-cl").textContent = el.type === "date" ? (el.value ? xfDate(el.value) : "дата?") : el.options[el.selectedIndex].text; });
+  });
 }
 function closeModal() { toastHome(); if ($modal.open) $modal.close(); }
 // Подтверждение в окне приложения (вместо системного confirm с «site says» и английскими кнопками).
@@ -1014,14 +1053,14 @@ function spendModal(o) {
   var chipCats = o.income ? cats().filter(function (c) { return c.block === "income" && !c.archived; }).slice(0, 6) : recentCats();
   var inChips = chipCats.some(function (c) { return c.id === dc; });
   modal(tpl("<form class='m-body' id='spForm'><h2>{title}</h2><p class='small muted sp-lead'>{lead}</p>" +
-    "<div class='form-grid' style='margin-top:14px'><label class='f'>Сумма<input type='text' name='v' inputmode='decimal' placeholder='300' value='{amount}' required autofocus></label>" +
+    "<div class='form-grid' style='margin-top:14px'><label class='f'>Сумма<input type='text' name='v' inputmode='decimal' placeholder='300' value='{amount}' required{!af}></label>" +
     "<label class='f'>Дата<input type='date' name='d' value='{date}' required></label><div class='chips sp-days' style='grid-column:1/-1'>{!days}</div>" +
     "<div class='f' style='grid-column:1/-1'>Категория<div class='chips cat-chips'>{!chips}<label class='chip chip-sel{selOn}'><span class='cs-t'>{selT}</span><select name='cat' aria-label='Все категории'>{!opts}</select></label></div></div>" +
     "<label class='f' style='grid-column:1/-1'>Заметка<input type='text' name='note' value='{note}' placeholder='{ph}'></label>" +
     "<label class='f' style='grid-column:1/-1' id='spEnv' hidden><span id='spEnvT'>План недели</span><select name='env'><option value='in'{!envIn}>уже в плане недели</option><option value='over'{!envOver}>сверх плана</option></select></label></div>" +
     "<div class='sp-week small' id='spWeek'></div><button type='submit' hidden></button></form>" +
     "<div class='m-foot'><button class='btn ghost' data-act='cancel'>Отмена</button><button class='btn primary' data-act='ok'>{okT}</button></div>", {
-      okT: o.edit ? "Сохранить" : "Добавить", envIn: o.envOver ? "" : " selected", envOver: o.envOver ? " selected" : "",
+      okT: o.edit ? "Сохранить" : "Добавить", af: o.edit ? "" : " autofocus", envIn: o.envOver ? "" : " selected", envOver: o.envOver ? " selected" : "",
       lead: o.edit ? "Старая сумма уйдёт из Плана, новая встанет в неделю по дате." : "Дата любая — прошлая или будущая.",
       title: o.edit ? "Изменить запись" : o.income ? "Внести доход" : "Внести трату", date: date, note: o.note || "", amount: o.amount || "", ph: o.income ? "например, бонус за квартал" : "например, шопинг",
       days: [["Сегодня", 0], ["Вчера", -1], ["Неделю назад", -7]].map(function (x) { return tpl("<button type='button' class='chip' data-dd='{1}'>{0}</button>", x); }).join(""),

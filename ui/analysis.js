@@ -499,12 +499,13 @@
         list.forEach(function (x) { if (x.s && x.s.years && x.s.years[y]) cols.push({ name: x.p.name, t: x.s.years[y].total, hidden: x.s.hasPrivate }); });
         if (cols.length < 2) return;
         var rows = [["Доходы", "income"], ["Расходы", "total"], ["На жизнь (без налогов)", "living"], ["Отложено в накопления", "saved"], ["Капитал на конец года", "cap"], ["Изменение капитала", "dcap"]];
-        var html = tpl("<section class='an-ch'><h2 class='an-chh'>Наши финансы</h2><p class='an-lead'>Подробный разбор вдвоём — во вкладке «Мы».{pl}</p><div class='an-sh'><div class='tbl-wrap'><table class='an-tbl'><thead><tr><th></th>{!ths}<th class='n'>Вместе</th></tr></thead><tbody>", {
+        var html = tpl("<section class='an-ch'><h2 class='an-chh'>Наши финансы</h2><p class='an-lead'>Суммы в евро. Подробный разбор — во вкладке «Мы».{pl}</p><div class='an-sh an-fam'><div class='tbl-wrap'><table class='an-tbl'><thead><tr><th></th>{!ths}<th class='n'>Вместе</th></tr></thead><tbody>", {
           pl: canPlan(y) ? " Здесь всегда весь год, с планом." : "", ths: cols.map(function (c) { return tpl("<th class='n'>{n}{h}</th>", { n: c.name, h: c.hidden ? " *" : "" }); }).join("") });
+        var whole = function (v) { return E.fmt(Math.round(v / 100) * 100); }; // без центов: три колонки чисел на телефоне
         rows.forEach(function (r) {
           var sum = 0, any = false;
-          var tds = cols.map(function (c) { var v = c.t[r[1]]; if (v !== null && v !== undefined) { sum += v; any = true; } return tpl("<td class='n'>{v}</td>", { v: v === null || v === undefined ? "—" : E.fmt(rnd(v)) }); }).join("");
-          html += tpl("<tr><td>{name}</td>{!tds}<td class='n'><b>{sum}</b></td></tr>", { name: r[0], tds: tds, sum: any ? E.fmt(rnd(sum)) : "—" });
+          var tds = cols.map(function (c) { var v = c.t[r[1]]; if (v !== null && v !== undefined) { sum += v; any = true; } return tpl("<td class='n'>{v}</td>", { v: v === null || v === undefined ? "—" : whole(v) }); }).join("");
+          html += tpl("<tr><td>{name}</td>{!tds}<td class='n'><b>{sum}</b></td></tr>", { name: r[0], tds: tds, sum: any ? whole(sum) : "—" });
         });
         html += "</tbody></table></div>" + (cols.some(function (c) { return c.hidden; }) ? "<p class='small muted'>* есть скрытые личные категории — в итоги не входят.</p>" : "") + "<a class='btn an-btn2' href='#us'>Наши итоги ›</a></div></section>";
         box.innerHTML = html;
