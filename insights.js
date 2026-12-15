@@ -91,18 +91,18 @@
       var rate = (inc - spend) / inc;
       var prevRate = null;
       if (pmon) { var pi = tot(pmon, "income", 0, n), ps = tot(pmon, "total", 0, n); if (pi > 0) prevRate = (pi - ps) / pi; }
-      if (rate >= 0.1) good.push({ id: "rate", ic: "↑", rank: 2, h: "Откладываешь " + pct(rate) + " доходов" + (rate >= 0.2 ? " — отлично" : ""), p: eur(inc - spend) + " " + period + ". " + (rate >= 0.2 ? "Это выше ориентира 10–20%." : "Это в ориентире 10–20%.") });
+      if (rate >= 0.1) good.push({ id: "rate", ic: "↑", rank: 2, h: "Откладываешь " + pct(rate) + " доходов" + (rate >= 0.2 ? " — отлично" : ""), p: eur(inc - spend) + " " + period + ". " + (rate >= 0.2 ? "Обычно советуют 10–20%, у тебя больше." : "Обычно советуют 10–20%.") });
       else if (rate < 0) improve.push({ id: "rate", ic: "↗", rank: 3, h: "Расходы больше доходов на " + eur(spend - inc), p: cap1(period) + " ушло " + eur(spend) + " при доходах " + eur(inc) + ". Можно посмотреть, что из крупного сдвинуть на потом.", act: "year", actLabel: "Открыть год", next: "Сдвинь одну крупную трату на потом — и год выйдет в плюс." });
-      else info.push({ id: "rate", ic: "↑", rank: 30, h: "Откладываешь " + pct(rate) + " доходов", p: "Ориентир — 10–20%. " + eur(inc - spend) + " " + period + "." });
+      else info.push({ id: "rate", ic: "↑", rank: 30, h: "Откладываешь " + pct(rate) + " доходов", p: "Обычно советуют 10–20%. " + eur(inc - spend) + " " + period + "." });
       if (prevRate !== null && rate >= 0 && prevRate - rate >= 0.1) improve.push({ id: "ratedrop", ic: "↘", rank: 9, h: "Доля сбережений ниже прошлого года: " + pct(rate) + " против " + pct(prevRate), p: "За те же месяцы " + prevY + " оставалось больше. Чаще всего это рост пары категорий — они ниже в выводах." });
     }
 
     // --- запас ---
     if (capNow !== null && avgM > 0) {
       var res = capNow / avgM;
-      if (res >= 6) good.push({ id: "reserve", ic: "◎", rank: 3, h: "Запас — " + months1(res) + " " + monthsWord(res) + " расходов", p: "Цель — 6 месяцев, и она выполнена. Это спокойствие на случай, если доход просядет.", gloss: "reserve" });
-      else if (res < 3) improve.push({ id: "reserve", ic: "◎", rank: 2, h: "Запас — " + months1(res) + " " + monthsWord(res) + " расходов", p: "Ориентир — 3–6 месяцев, наша цель — 6. Можно откладывать понемногу каждый месяц.", gloss: "reserve", next: "Откладывай по " + eur(avgM * (6 - res) / 12) + " в месяц — через год запас будет 6 месяцев." });
-      else info.push({ id: "reserve", ic: "◎", rank: 31, h: "Запас — " + months1(res) + " " + monthsWord(res) + " расходов", p: "Копишь к цели 6 месяцев: осталось " + eur(avgM * (6 - res)) + ".", gloss: "reserve" });
+      if (res >= 6) good.push({ id: "reserve", ic: "◎", rank: 3, h: "Денег хватит на " + months1(res) + " " + monthsWord(res) + " без доходов", p: "Если тратить как обычно. Цель — 6 месяцев, уже есть :)", gloss: "reserve" });
+      else if (res < 3) improve.push({ id: "reserve", ic: "◎", rank: 2, h: "Денег хватит на " + months1(res) + " " + monthsWord(res) + " без доходов", p: "Если тратить как обычно. Цель — 6 месяцев, можно откладывать понемногу.", gloss: "reserve", next: "Откладывай по " + eur(avgM * (6 - res) / 12) + " в месяц — через год денег хватит на 6 месяцев без доходов." });
+      else info.push({ id: "reserve", ic: "◎", rank: 31, h: "Денег хватит на " + months1(res) + " " + monthsWord(res) + " без доходов", p: "Если тратить как обычно. До цели в 6 месяцев не хватает " + eur(avgM * (6 - res)) + ".", gloss: "reserve" });
     }
 
     // --- остаток впереди и деньги без процента (только текущий год) ---
@@ -125,7 +125,7 @@
       var miss = 0; for (var k = finished.length - 1; k >= 0 && r.fact[finished[k]] === null; k--) miss++;
       var streak = 0; for (var k2 = finished.length - 1; k2 >= 0 && r.fact[finished[k2]] !== null; k2--) streak++;
       if (miss >= 2) improve.push({ id: "recon", ic: "✓", rank: 8, h: "Сверки не было " + miss + " " + plural(miss, "неделю", "недели", "недель"), p: "Десять минут — и план снова совпадёт с жизнью. Достаточно вписать остатки на сегодня.", act: "recon", actLabel: "Сделать сверку" });
-      else if (last13.length >= 4 && (doneN / last13.length >= 0.75 || streak >= 4)) good.push({ id: "recon", ic: "✓", rank: 5, h: streak >= 4 ? "Сверки " + streak + " " + plural(streak, "неделю", "недели", "недель") + " подряд" : "Сверки — " + doneN + " из " + last13.length + " недель", p: "План держится на реальных остатках, поэтому ему можно доверять." });
+      else if (last13.length >= 4 && (doneN / last13.length >= 0.75 || streak >= 4)) good.push({ id: "recon", ic: "✓", rank: 5, h: streak >= 4 ? "Сверки " + streak + " " + plural(streak, "неделю", "недели", "недель") + " подряд" : "Сверено " + doneN + " из последних " + last13.length + " недель", p: "План держится на реальных остатках, поэтому ему можно доверять." });
       var diffs = finished.filter(function (x) { return r.diff[x] !== null; }).slice(-8);
       if (diffs.length >= 3) {
         var mean = diffs.reduce(function (a, x) { return a + Math.abs(r.diff[x]); }, 0) / diffs.length;
@@ -197,7 +197,7 @@
           var v = sum(cm[c.id] || [], 0, n); if (isJoy(c)) joy += v; else fixed += v;
         });
         var saved = afterTax - joy - fixed;
-        info.push({ id: "structure", ic: "◔", rank: 35, gloss: "joy", h: "Структура трат: обязательное " + pct(fixed / afterTax) + ", на радость " + pct(joy / afterTax) + ", остаётся " + pct(saved / afterTax), p: "От дохода после налогов. Ориентир: обязательное 50–60%, на радость 20–35%, накопления 10–20%." });
+        info.push({ id: "structure", ic: "◔", rank: 35, gloss: "joy", h: "Структура трат: обязательное " + pct(fixed / afterTax) + ", на радость " + pct(joy / afterTax) + ", остаётся " + pct(saved / afterTax), p: "От дохода после налогов. Обычно: обязательное 50–60%, на радость 20–35%, накопления 10–20%." });
       }
     }
 
@@ -216,8 +216,8 @@
     return finish(good, improve, info, { period: period, plan: t.plan, neutral: inc > 0 ? { id: "neutral", ic: "·", rank: 99, h: cap1(period) + ": доходы " + eur(inc) + ", расходы " + eur(spend), p: "Ничего особенного — просто цифры для ориентира." } : null,
       fallbackNext: function () {
         var rr = inc > 0 ? (inc - spend) / inc : 0, resv = capNow !== null && avgM > 0 ? capNow / avgM : 0;
-        if (rr >= 0.2 && resv >= 6) return "Капитал растёт, запас есть — часть бюджета можно сознательно вернуть себе: путешествие, что-то для дома, что давно хотелось.";
-        if (resv < 6 && avgM > 0 && capNow !== null) return "Двигайся к запасу в 6 месяцев: по " + eur(avgM * Math.max(0, 6 - resv) / 12) + " в месяц — и через год он будет.";
+        if (rr >= 0.2 && resv >= 6) return "Капитал растёт, денег хватит больше чем на полгода — часть бюджета можно сознательно вернуть себе: путешествие, что-то для дома, что давно хотелось.";
+        if (resv < 6 && avgM > 0 && capNow !== null) return "Чтобы денег хватало на 6 месяцев без доходов, откладывай по " + eur(avgM * Math.max(0, 6 - resv) / 12) + " в месяц — за год накопится.";
         return "Продолжай сверки раз в неделю — это главное, на чём держится план.";
       } });
   }
@@ -250,7 +250,7 @@
     var Y = String(year), mon = E.monthly(state, Y), row = mon.months[m], good = [], improve = [];
     var avgYear = mon.total.total / 12, cm = catMonthly(state, Y);
     if (row.dcap !== null && row.dcap >= 10000) good.push({ id: "mcap", ic: "◆", rank: 1, h: "Капитал за " + mName(m) + " " + eurP(row.dcap), p: "Теперь " + eur(row.cap) + "." });
-    if (row.income > 0 && row.net > 0) good.push({ id: "mnet", ic: "↑", rank: 2, h: "Осталось " + eur(row.net) + " — " + pct(row.net / row.income) + " доходов", p: row.net / row.income >= 0.1 ? "В ориентире 10–20% или выше." : "Ориентир — 10–20%." });
+    if (row.income > 0 && row.net > 0) good.push({ id: "mnet", ic: "↑", rank: 2, h: "Осталось " + eur(row.net) + " — " + pct(row.net / row.income) + " доходов", p: row.net / row.income >= 0.1 ? "Обычно советуют 10–20%: всё получилось." : "Обычно советуют 10–20%." });
     if (avgYear > 0 && row.total < avgYear * 0.8) good.push({ id: "mlight", ic: "◌", rank: 3, h: cap1(mName(m)) + " — лёгкий месяц", p: "Расходы " + eur(row.total) + " — на " + pct(1 - row.total / avgYear) + " ниже обычного." });
     if (row.income > 0 && row.net < 0) improve.push({ id: "mneg", ic: "↗", rank: 1, h: "Расходы больше доходов на " + eur(-row.net), p: "Бывает в дорогие месяцы. Главное — чтобы год в целом был в плюсе." });
     var cats = state.categories.filter(function (c) { return SPEND_BLOCKS[c.block] && !c.mandatory; }).map(function (c) {
