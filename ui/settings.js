@@ -23,7 +23,7 @@
     html += "</div>";
     html += tpl("<div class='card'><h2>Основное</h2><form id='setMain' class='form-grid'>" +
       "<label class='f'>Рублей за 1 €<input type='text' name='rate' value='{rate}' inputmode='decimal'></label>" +
-      "<label class='f'>Показывать расхождение от, €<input type='text' name='alert' value='{alert}' inputmode='decimal'></label>" +
+      "<label class='f'>Показывать разницу с планом от, €<input type='text' name='alert' value='{alert}' inputmode='decimal'></label>" +
       "<label class='f'>Лари за 1 €<input type='text' name='gel' value='{gel}' inputmode='decimal'></label>" +
       "<label class='f'>Долларов за 1 €<input type='text' name='usd' value='{usd}' inputmode='decimal'></label>{!extra}" +
       "<button class='btn primary' type='submit'>Сохранить</button></form>{!live}{!hist}</div></div>", {

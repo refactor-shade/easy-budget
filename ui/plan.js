@@ -107,7 +107,7 @@
       var alert = state.settings.diffAlert;
       body += trow("tot sep", "В обращении", "старт " + E.fmt(rnd(r.start.obr)), tds(r.obr));
       body += trow("tot", "Факт", "", tds(r.fact, function () { return RO() ? "" : "click"; }, { attr: function (wk) { return tpl(" data-recon='{w}'", { w: wk.idx }); } }));
-      body += trow("tot", "Расхождение", "", tds(r.diff, function (v) { return v !== null && v < alert ? "bad" : v > 0 ? "good" : ""; }, plusFmt));
+      body += trow("tot", "Разница", "", tds(r.diff, function (v) { return v !== null && v < alert ? "bad" : v > 0 ? "good" : ""; }, plusFmt));
       body += grp("Капитал", "старт");
       body += trow("minor", "в обращении € (факт, если внесён)", E.fmt(rnd(r.start.obr)), tds(r.base));
       E.CAPITAL_ROWS.forEach(function (cr) {
