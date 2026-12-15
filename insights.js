@@ -40,6 +40,16 @@
     });
     return out;
   }
+  // «Обычно» для категории в месяце m. Месяцы до первого платежа не считаем: взнос, который начался в мае, в декабре не «вырос».
+  // same — сумма уже повторяется (как в прошлом месяце или не выше двух прошлых), это не новость
+  function usual(arr, prev, m) {
+    var at = function (i) { return i >= 0 ? arr[i] || 0 : prev ? prev[12 + i] || 0 : 0; };
+    var from = 0, o = 0, k = 0, v = at(m), p1 = at(m - 1), p2 = at(m - 2);
+    if (!prev || !prev.some(function (x) { return x > 0; })) while (from < 12 && !(arr[from] > 0)) from++;
+    for (var i = from; i < 12; i++) if (i !== m) { o += arr[i] || 0; k++; }
+    return { avg: k ? o / k : 0, same: (p1 > 0 && Math.abs(v - p1) <= p1 * 0.02) || (p1 > 0 && p2 > 0 && v <= p1 * 1.1 && v <= p2 * 1.1) };
+  }
+  function prevMonthly(state, year) { var py = String(Number(year) - 1); return state.years[py] ? catMonthly(state, py) : {}; }
   function sum(arr, from, to) { var s = 0; for (var i = from; i < to; i++) s += arr[i] || 0; return s; }
 
   // где мы во времени относительно года
@@ -235,15 +245,15 @@
   function month(state, year, m, ctx) {
     ctx = ctx || {};
     var Y = String(year), mon = E.monthly(state, Y), row = mon.months[m], good = [], improve = [];
-    var avgYear = mon.total.total / 12, cm = catMonthly(state, Y);
+    var avgYear = mon.total.total / 12, cm = catMonthly(state, Y), pcm = prevMonthly(state, Y);
     if (row.dcap !== null && row.dcap >= 10000) good.push({ id: "mcap", ic: "◆", rank: 1, h: "Капитал за " + mName(m) + " " + eurP(row.dcap), p: "Теперь " + eur(row.cap) + "." });
     if (row.income > 0 && row.net > 0) good.push({ id: "mnet", ic: "↑", rank: 2, h: "Осталось " + eur(row.net) + " — " + pct(row.net / row.income) + " доходов", p: row.net / row.income >= 0.1 ? "Обычно советуют 10–20%: всё получилось." : "Обычно советуют 10–20%." });
     if (avgYear > 0 && row.total < avgYear * 0.8) good.push({ id: "mlight", ic: "◌", rank: 3, h: cap1(mName(m)) + " — лёгкий месяц", p: "Расходы " + eur(row.total) + " — на " + pct(1 - row.total / avgYear) + " ниже обычного." });
     if (row.income > 0 && row.net < 0) improve.push({ id: "mneg", ic: "↗", rank: 1, h: "Расходы больше доходов на " + eur(-row.net), p: "Бывает в дорогие месяцы. Главное — чтобы год в целом был в плюсе." });
     var cats = state.categories.filter(function (c) { return SPEND_BLOCKS[c.block] && !c.mandatory; }).map(function (c) {
-      var arr = cm[c.id] || [], others = 0, k = 0; for (var i = 0; i < 12; i++) if (i !== m) { others += arr[i]; k++; }
-      return { c: c, v: arr[m], avg: k ? others / k : 0 };
-    }).filter(function (x) { return x.v - x.avg >= 20000 && x.v > x.avg * 1.3; }).sort(function (a, b) { return (b.v - b.avg) - (a.v - a.avg); });
+      var arr = cm[c.id] || [], u = usual(arr, pcm[c.id], m);
+      return { c: c, v: arr[m], avg: u.avg, same: u.same };
+    }).filter(function (x) { return !x.same && x.v - x.avg >= 20000 && x.v > x.avg * 1.3; }).sort(function (a, b) { return (b.v - b.avg) - (a.v - a.avg); });
     if (cats.length) improve.push({ id: "mcat", ic: "↗", rank: 2, h: cap1(cats[0].c.name) + " в " + mIn(m) + " — " + eur(cats[0].v), p: "Обычно около " + eur(cats[0].avg) + " в месяц. Если это разовое — всё в порядке." });
     var nm = m + 1, next = null;
     if (nm < 12 && avgYear > 0 && mon.months[nm].total > avgYear * 1.3) next = cap1(mName(nm)) + " по плану дорогой: " + eur(mon.months[nm].total) + ". Проверь, хватит ли остатка, — открой неделю.";
@@ -312,14 +322,14 @@
       fallbackNext: function () { return "Рассчитывайтесь раз в месяц — так баланс всегда понятен обеим."; } });
   }
 
-  // категории, на которые в этом месяце ушло заметно больше обычного (среднее остальных месяцев); w — неделя с самой крупной суммой
+  // категории, на которые в этом месяце ушло заметно больше обычного (см. usual); w — неделя с самой крупной суммой
   function monthTop(state, year, m) {
-    var cm = catMonthly(state, String(year)), r = E.compute(state, String(year));
+    var cm = catMonthly(state, String(year)), pcm = prevMonthly(state, year), r = E.compute(state, String(year));
     return state.categories.filter(function (c) { return SPEND_BLOCKS[c.block]; }).map(function (c) {
-      var arr = cm[c.id] || [], o = 0, w = m * 5, best = 0; for (var i = 0; i < 12; i++) if (i !== m) o += arr[i] || 0;
+      var arr = cm[c.id] || [], u = usual(arr, pcm[c.id], m), w = m * 5, best = 0;
       for (var k = m * 5; k < m * 5 + 5; k++) { var x = r.cells && r.cells[c.id] && r.cells[c.id][k]; if (x && -x.cents > best) { best = -x.cents; w = k; } }
-      return { c: c, v: arr[m] || 0, avg: o / 11, w: w };
-    }).filter(function (x) { return x.v - x.avg >= 10000 && x.v > x.avg * 1.3; }).sort(function (a, b) { return (b.v - b.avg) - (a.v - a.avg); }).slice(0, 3);
+      return { c: c, v: arr[m] || 0, avg: u.avg, same: u.same, w: w };
+    }).filter(function (x) { return !x.same && x.v - x.avg >= 10000 && x.v > x.avg * 1.3; }).sort(function (a, b) { return (b.v - b.avg) - (a.v - a.avg); }).slice(0, 3);
   }
 
   root.BudgetInsights = { plural: plural, personal: personal, month: month, monthTop: monthTop, monthDue: monthDue, together: together, payers: payers, isJoy: isJoy, JOY_RE: JOY_RE, HALF: HALF };
