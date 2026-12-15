@@ -2919,3 +2919,37 @@ table.g td.v .cell-ed .cell-btns.left { left: auto; right: 100%; margin: 0 6px 0
 .toast { border-radius: 24px; padding: 13px 20px; background: var(--bar); color: #fff; font-size: 15px; }
 @media (max-width: 820px) { .undo-bar { padding: 0 2px 0 18px; } .undo-bar .ub-undo { margin-left: 4px; padding: 0 8px; } .undo-bar .ub-x { width: 36px; } }
 @media (max-width: 380px) { .undo-bar .ub-label, .undo-bar .ub-undo { font-size: 14px; } }
+
+/* 15 дек: «Наши итоги» без пробела, «Неделя ещё идёт» строкой, кнопки шага 2 Сверки держатся внизу, справка списками */
+.us-g { margin-top: 0; }
+@media (max-width: 999px) { .us-g > div:first-child > .an-ch:first-child { margin-top: 4px; } }
+.rs .rc-draft.rc-live { background: var(--warn-soft); } .rs .rc-draft.rc-live .btn.sm { background: var(--surface); } .rs .rc-live .rc-dt small { color: var(--warn-ink); }
+@media (max-width: 1099px) {
+  .rs2-chk > .rs2-f { display: contents; }
+  .rs .rs2-chk .rs-foot { position: sticky; bottom: 12px; z-index: 5; margin: 16px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 -2px 18px rgba(0, 0, 0, .10); }
+  .rs .rs2-chk .rs-foot .btn { min-height: 44px; height: 44px; }
+}
+@media (max-width: 820px) { .rs .rs2-chk .rs-foot { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+/* справка: фрагменты экранов в натуральную величину; заголовок сверху — все на одной линии */
+.hv-shots { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; padding: 0; }
+.hv-shots li { display: flex; }
+.hv-a { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; padding: 18px 12px 12px; border: 0; border-radius: 28px; background: var(--surface); color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.hv-a b { margin: 0 8px 2px; font: 600 21px/1.2 var(--serif); }
+.hv-a span { margin: 0 8px 12px; color: var(--ink-2); font-size: 15px; line-height: 1.4; }
+.hv-a img { display: block; width: 100%; height: auto; margin-top: auto; border-radius: 18px; background: var(--bg); }
+.hv-wordsec { margin-top: 28px; } .hv-wordsec h2 { margin: 0 0 12px; } .hv-wordsec p { margin: 0 0 6px; color: var(--ink-2); } .hv-wordsec p b { color: var(--ink); font-weight: 600; }
+.hv-words { display: flex; flex-wrap: wrap; gap: 8px; } .hv-words .chip { min-height: 40px; padding: 0 16px; border: 0; font-size: 15px; }
+@media (min-width: 700px) { .hv-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .hv-shots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+@media (max-width: 380px) { .rs .rc-live .rc-dd { display: none; } }
+.rs .rc-live { flex-wrap: nowrap; } .rs .rc-live .rc-dt b, .rs .rc-live .btn.sm { white-space: nowrap; }
+@media (max-width: 350px) { .rs .rc-draft.rc-live { gap: 8px; padding: 10px; } .rs .rc-draft.rc-live .btn.sm { padding: 0 10px; font-size: 13px; } .rs .rc-live .rc-dt b { font-size: 14px; } }
+/* полоска итога в Сверке: суммы не налезают друг на друга на узком телефоне */
+@media (max-width: 1099px) { .rs .rc-bar .rc-nums { display: flex; justify-content: space-between; gap: 8px; } .rs .rc-bar .rc-nums > div { flex: none; min-width: 0; } .rs .rc-bar .rc-nums b, .rs .rc-bar .rc-nums span { white-space: nowrap; } }
+@media (max-width: 430px) { .rs .rc-bar .rc-nums b { font-size: 13px; } .rs .rc-bar .rc-save { padding: 0 12px; } }
+@media (max-width: 385px) { .rs .rc-bar { flex-wrap: wrap; gap: 8px; } .rs .rc-bar #recResult { flex: 1 0 100%; } .rs .rc-bar .rc-save { flex: 1; } }
+.hv-a img { border: 1px solid var(--line); }
+/* «+» у «Внести» — как кнопка в меню; высота строки та же, заголовки остаются на одной линии */
+.hv-a[data-hplus] b::before { content: ""; display: inline-block; width: 22px; height: 22px; margin-right: 8px; border-radius: 999px; vertical-align: -4px; background: linear-gradient(#fff, #fff) center / 10px 2px no-repeat, linear-gradient(#fff, #fff) center / 2px 10px no-repeat, #15241d; }
+:root[data-theme="dark"] .hv-a[data-hplus] b::before { background-color: #2f6f4f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hv-a[data-hplus] b::before { background-color: #2f6f4f; } }
