@@ -322,11 +322,11 @@
   }
   function cashPlanCardHtml(list, title) {
     return tpl("<div class='card cash-np'><h2>{t}</h2><ul class='lg-list'>{!li}</ul></div>", { t: title || "Наличкой, не в плане", li: list.map(function (t) {
-      var ci = Plus.phCat(Plus.phParse(t.note || "").words, false);
+      var ci = Plus.spendCat(Plus.phParse(t.note || "").words);
       return tpl("<li class='lg' data-cnp='{id}'><div class='lg-main'><b>{note}</b><span class='small muted'>{date} · {pocket}</span></div><div class='lg-val'>{sum}</div><div class='lg-act'><select aria-label='Категория плана'>{!opts}</select>" +
         "<button type='button' class='btn sm primary' data-cnpa='add'>В план</button><button type='button' class='btn sm' data-cnpa='had'>Уже есть</button><button type='button' class='btn sm ghost' data-cnpa='skip'>Не нужно</button></div></li>", {
           id: t.id, note: t.note || "без описания", date: t.date.slice(8, 10) + "." + t.date.slice(5, 7), pocket: pocketName(t.from), sum: E.fmt(t.cents, { cur: "€" }),
-          opts: catOptions(ci ? ci.id : defaultCat(), function (x) { return x.block !== "income" && x.block !== "savings"; }) });
+          opts: catOptions(ci ? ci.id : otherCat(), function (x) { return x.block !== "income" && x.block !== "savings"; }) });
     }).join("") });
   }
   // before() — что сделать до перерисовки (например, остаться на шаге Сверки)
@@ -337,7 +337,7 @@
         b.onclick = function () {
           var a = b.dataset.cnpa;
           if (a === "add") {
-            var cat = li.querySelector("select").value, wk = E.weekOfDate(t.date), ys = wk && String(wk.year);
+            var cat = ensureCat(li.querySelector("select").value), wk = E.weekOfDate(t.date), ys = wk && String(wk.year);
             if (!wk || !state.years[ys] || state.years[ys].archived) { toast("Плана на эту дату нет"); return; }
             var pn = (t.note || "") + " (нал)", pr = addToCell(ys, cat, wk.idx, String(t.cents / 100), pn) || {}; t.plan = { year: ys, week: wk.idx, cat: cat, term: pr.term, base: pr.base, fresh: pr.fresh, note: pn };
             toast(E.fmt(t.cents, { cur: "€" }) + " → «" + catName(cat) + "», " + shortWeek(ys, wk.idx));

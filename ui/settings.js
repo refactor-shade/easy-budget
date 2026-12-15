@@ -22,10 +22,10 @@
     }
     html += "</div>";
     html += tpl("<div class='card'><h2>Основное</h2><form id='setMain' class='form-grid'>" +
-      "<label class='f'>Курс: ₽ за 1 €<input type='text' name='rate' value='{rate}' inputmode='decimal'></label>" +
-      "<label class='f'>Расхождение, после которого тревожиться, €<input type='text' name='alert' value='{alert}' inputmode='decimal'></label>" +
-      "<label class='f'>Курс GEL за 1 €<input type='text' name='gel' value='{gel}' inputmode='decimal'></label>" +
-      "<label class='f'>Курс USD за 1 €<input type='text' name='usd' value='{usd}' inputmode='decimal'></label>{!extra}" +
+      "<label class='f'>Рублей за 1 €<input type='text' name='rate' value='{rate}' inputmode='decimal'></label>" +
+      "<label class='f'>Показывать расхождение от, €<input type='text' name='alert' value='{alert}' inputmode='decimal'></label>" +
+      "<label class='f'>Лари за 1 €<input type='text' name='gel' value='{gel}' inputmode='decimal'></label>" +
+      "<label class='f'>Долларов за 1 €<input type='text' name='usd' value='{usd}' inputmode='decimal'></label>{!extra}" +
       "<button class='btn primary' type='submit'>Сохранить</button></form>{!live}{!hist}</div></div>", {
         // другие валюты: те, что встретились в общих тратах без курса, и уже заданные вручную
         extra: extraFx(s).map(function (c) {
@@ -47,8 +47,8 @@
       if (yr.fromPrev) html += tpl("<p class='small muted' style='margin:0 0 6px'>Считается из остатков 31.12.{py}: в обращении {obr}, накопления {sav}. <button class='btn sm ghost' data-manual='{y}'>Задать вручную</button></p>",
         { py: Number(y) - 1, obr: eur(rnd(st.obr), { dec: 0 }), sav: eur(rnd(st.sav + st.inv + st.cash), { dec: 0 }), y: y });
       else {
-        html += tpl("<form class='form-grid' data-start='{y}'><label class='f'>в обращении €<input name='obr' value='{v}'></label>", { y: y, v: st.obr / 100 });
-        E.CAPITAL_ROWS.forEach(function (cr) { html += tpl("<label class='f'>{n}<input name='{k}' value='{v}'></label>", { n: cr.name, k: cr.key, v: st[cr.key] / 100 }); });
+        html += tpl("<form class='form-grid' data-start='{y}'><label class='f'>в обращении €<input name='obr' value='{v}'></label>", { y: y, v: numShow(st.obr / 100) });
+        E.CAPITAL_ROWS.forEach(function (cr) { html += tpl("<label class='f'>{n}<input name='{k}' value='{v}'></label>", { n: cr.name, k: cr.key, v: numShow(st[cr.key] / 100) }); });
         html += "<button class='btn' type='submit'>Сохранить</button>" + (state.years[String(Number(y) - 1)] && !state.years[String(Number(y) - 1)].archived ? tpl("<button class='btn ghost' type='button' data-auto='{y}'>Из прошлого года</button>", { y: y }) : "") + "</form>";
       }
     });

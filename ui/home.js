@@ -47,7 +47,7 @@
       var fxm = missingFx();
       if (fxm.length) todo.push({ k: "warn", ic: "€", h: "Нет курса для " + fxm.map(function (x) { return x.cur; }).join(", "), p: "Общие траты в этих валютах не входят в итоги. Нажми — укажу, где вписать курс.", act: "fixfx" });
       var fxd = window.BudgetFx ? BudgetFx.drift(state.settings) : [];
-      if (fxd.length) todo.push({ ic: "€", h: "Курс " + fxd.map(function (x) { return FX_SIGN[x.cur]; }).join(" и ") + " сдвинулся", p: "Было → сегодня, за\u00A01\u00A0€: " + fxd.map(function (x) { return FX_SIGN[x.cur] + "\u00A0" + fxNum(x.mine) + "\u00A0→\u00A0" + fxNum(x.now); }).join(" · ") + ". Нажми — поставлю сегодняшний.", act: "fx" });
+      if (fxd.length) todo.push({ ic: "€", h: "Курс " + fxd.map(function (x) { return FX_SIGN[x.cur]; }).join(" и ") + " сдвинулся", p: "Было → сегодня, за\u00A01\u00A0€: " + fxd.map(function (x) { return FX_SIGN[x.cur] + "\u00A0" + fxNum(x.mine) + "\u00A0→\u00A0" + fxNum(x.now); }).join(" · ") + ". Нажми, чтобы обновить.", act: "fx" });
       if (!sh) todo.push({ ic: "⇄", h: "Подключить общие траты", p: "Траты на двоих: кто сколько заплатил и кто кому должен, как в Splitwise.", act: "shared" });
       else {
         if (sh.partner && !sh.partner.userId && Store.mode === "cloud") todo.push({ ic: "✉", h: partnerName() + " ещё не вошла", p: "Пришли ей ссылку на сайт — пусть войдёт с " + (sh.partner.email || "своим email") + ", пространство подключится само.", act: "shared" });
@@ -108,7 +108,7 @@
       });
       items.sort(function (a, b) { return Math.abs(b.cell.cents) - Math.abs(a.cell.cents); });
     }
-    // сверка — своя карточка; в списке «Кроме сверки» — остальные дела (до 3), полный список — «Все дела»
+    // сверка — своя карточка; в списке «Ещё дела» — остальные дела (до 3), полный список — «Все дела»
     var REC_ACT = { recon: 1, recdraft: 1 };
     var rest = todo.filter(function (x) { return !REC_ACT[x.act]; });
     var todoShown = rest.slice(0, 3);
@@ -180,7 +180,7 @@
           foot = tpl("<p class='hm-lbl hm-gap hm-last'>Следующая сверка — <span class='nw'>{p}{wd}, {day}.</span></p>", { p: prep, wd: wd, day: dayGen(nxt) });
         }
         // подпись под «Сверки»: после сверки — строка-факт (собрана tpl), иначе текст через esc()
-        var lastHtml = doneLine !== null ? doneLine : recLast >= 0 ? esc("Последняя — " + shortWeek(y, recLast) + ", " + RS_TEXT[reconStatus(y, recLast, r)] + ". Нажми на неделю, чтобы поправить.") : "Сверок ещё не было. Первая — это пара минут.";
+        var lastHtml = doneLine !== null ? doneLine : recLast >= 0 ? esc("Последняя — " + shortWeek(y, recLast) + ", " + RS_TEXT[reconStatus(y, recLast, r)] + "." + (Object.keys(state.years[y].recon || {}).length < 4 ? " Нажми на неделю, чтобы поправить." : "")) : "Сверок ещё не было. Первая — это пара минут.";
         html += tpl("<section class='card hm-rec' aria-labelledby='hmRecH'><div class='hm-row'><h2 id='hmRecH'>Сверки</h2><button type='button' class='linkish hm-all' data-rec='hist'>Все сверки</button></div>" +
           "<p class='hm-sub'>{!last}</p><div class='hm-sq' style='--n:{n}'>{!sq}</div><div class='hm-cap hm-row'><span>{from}</span><span>{to}</span></div>" +
           "<div class='hm-legend'><span><i class='rc p3'></i>больше плана</span><span><i class='rc z'></i>по плану</span><span><i class='rc n2'></i>меньше</span><span><i class='rc miss'></i>не было</span></div>{!foot}</section>", {
@@ -190,7 +190,7 @@
       // ---- остальные дела ----
       if (rest.length) {
         html += tpl("<section class='hm-todo' aria-labelledby='hmTodoH'><h2 id='hmTodoH' class='hm-todo-h'>{t}</h2><ul class='hm-tl'>{!li}</ul>{!all}</section>", {
-          t: recState === "draft" ? "Пока сверка не закончена" : "Кроме сверки",
+          t: recState === "draft" ? "Пока сверка не закончена" : "Ещё дела",
           li: todoShown.map(function (x, j) { return tpl("<li class='{k}'><button type='button' data-todo='{j}'><span class='e' aria-hidden='true'>{e}</span><span>{h}</span></button></li>", { k: x.k || "", j: j, e: tdEmoji(x), h: x.h }); }).join(""),
           all: todo.length > todoShown.length ? tpl("<button type='button' class='btn hm-allbtn' id='todoAll'>Все дела · {n} ›</button>", { n: todo.length }) : "" });
       } else if (recState === "done") html += "<p class='hm-ok hm-lbl'>Всё сделано. Можно ничего не трогать до следующей недели.</p>";
@@ -300,7 +300,7 @@
         if (a === "month") return monthModal();
         if (a === "reminder") { try { localStorage.setItem("eb:pushAsked", "1"); } catch (e) { /* ок */ } return reminderModal(); }
         if (a === "install") return installModal();
-        if (a === "fx") { applyFx(); return render(); }
+        if (a === "fx") return askFx();
         if (a === "fixfx") return go("#settings", function () { ui.setSec = "money"; render(); window.scrollTo(0, 0); });
         if (a === "backup") { Settings.backupDownload(); return render(); }
         if (a === "recdraft") { ui.recWeek = td.rw; ui.recStep = 2; return go("#recon"); }
@@ -356,6 +356,17 @@
     var txt = E.weekTitle(Number(y), w) + " — " + RS_TEXT[st] + (d !== null ? ": " + E.eur(rnd(d), { dec: 0, plus: true }) : "");
     return tpl("<button class='rc {st}{sel}' data-rw='{w}' data-tip='{t}' data-cap='{t}' aria-label='{t}'></button>", { st: st, sel: sel ? " sel" : "", w: w, t: txt });
   }
+  // Сколько недель сверено — один счёт для Сверки и Анализа. Календарные недели (пн–вс), а не строки плана:
+  // неделя на стыке месяцев — одна, в году их не больше 52–53 (решение 14 дек)
+  function reconCount(y, r) {
+    var wNow = E.weekOfDate(E.todayISO()), lastW = wNow && String(wNow.year) === String(y) ? wNow.idx - 1 : r.weeks.length - 1;
+    var monOf = function (iso) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toISOString().slice(0, 10); }, all = {}, done = {};
+    for (var i = 0; i <= lastW; i++) {
+      var wk = r.weeks[i]; if (!wk || !wk.days) continue;
+      for (var dd = new Date(wk.from + "T12:00:00"); dd.toISOString().slice(0, 10) <= wk.to; dd.setDate(dd.getDate() + 1)) { var mk = monOf(dd.toISOString().slice(0, 10)); all[mk] = 1; if (r.fact[i] !== null) done[mk] = 1; }
+    }
+    return { all: Object.keys(all).length, done: Object.keys(done).length };
+  }
   function reconCalendar(y, compact, selW) {
     var r = E.compute(state, y), cells = "";
     if (compact) {
@@ -365,16 +376,15 @@
     }
     var head = E.MONTHS_SHORT.map(function (m) { return tpl("<span>{m}</span>", { m: m }); }).join("");
     for (var wim = 0; wim < 5; wim++) for (var m = 0; m < 12; m++) cells += rcCell(y, m * 5 + wim, r, m * 5 + wim === selW);
-    var done = 0, miss = 0;
-    for (var k = 0; k < 60; k++) { var t = reconStatus(y, k, r); if (t === "miss") miss++; else if (t !== "now" && t !== "future" && t !== "draft") done++; }
+    var cnt = reconCount(y, r);
     return tpl("<div class='rc-wrap'><div class='rc-head'>{!head}</div><div class='rc-grid'>{!cells}</div></div><div class='rc-cap small muted' id='rcCap'>{cap}</div>" +
       "<div class='rc-legend small'><span class='rc-sc'><span>меньше</span><span class='rc-scale'>{!scale}</span><span>больше плана</span></span>" +
-      "<span class='rc-sep'><i class='rc miss'></i>пропущена</span><span class='muted'>сверок {done} · пропущено {miss}</span></div>", {
-        head: head, cells: cells, done: done, miss: miss,
+      "<span class='rc-sep'><i class='rc miss'></i>пропущена</span><span class='muted'>сверено {done} {wn} из {all}</span></div>", {
+        head: head, cells: cells, done: cnt.done, all: cnt.all, wn: plural(cnt.done, "неделя", "недели", "недель"),
         cap: selW !== undefined ? E.weekTitle(Number(y), selW) + " — " + RS_TEXT[reconStatus(y, selW, r)] + (r.diff[selW] !== null ? ": " + E.eur(rnd(r.diff[selW]), { dec: 0, plus: true }) : "") : "",
         scale: ["n4", "n3", "n2", "n1", "z", "p1", "p2", "p3"].map(function (c) { return tpl("<i class='rc {c}'></i>", { c: c }); }).join("") });
   }
 
   // для других экранов — только это; остальное внутри модуля
-  window.Home = { reconStatus: reconStatus, RS_TEXT: RS_TEXT, reconCalendar: reconCalendar };
+  window.Home = { reconStatus: reconStatus, RS_TEXT: RS_TEXT, reconCalendar: reconCalendar, reconCount: reconCount };
 })();

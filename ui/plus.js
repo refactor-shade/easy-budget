@@ -101,7 +101,7 @@
   function cashPlanGuess(md) {
     var cc = md.cash, min = state.settings.cashPlanMin !== undefined ? state.settings.cashPlanMin : 2000;
     if (!cc || cc.kind !== "spend" || !md.cents || md.cents < min || Cash.pocketCur(cc.from) !== "€") return null;
-    var ci = spendCat(phParse(cc.note || "").words), cat = plusUi.over.cashPlanCat || (ci ? ci.id : defaultCat());
+    var ci = spendCat(phParse(cc.note || "").words), cat = plusUi.over.cashPlanCat || (ci ? ci.id : otherCat());
     var wk = E.weekOfDate(md.date), ys = wk && String(wk.year), planned = 0;
     if (wk && state.years[ys]) { var cell = (E.compute(state, ys).cells[cat] || [])[wk.idx]; if (cell && cell.cents < 0) planned = -cell.cents; }
     return { cat: cat, planned: planned, unknown: !ci && !plusUi.over.cashPlanCat };
@@ -197,7 +197,7 @@
     m.querySelectorAll("[data-pt]").forEach(function (b) { b.classList.toggle("on", b.dataset.pt === plusUi.tab); b.setAttribute("aria-selected", b.dataset.pt === plusUi.tab ? "true" : "false"); });
     var tab = plusUi.tab, ex = { spend: "шопинг 89 вчера", income: "бонус 1200 в пятницу", shared: "ужин 60 пополам, " + (sh && sh.partner ? sh.partner.name : "Саша") + " платила", cash: { move: "100 из кошелька в конверт", "in": "200 в кошелёк", out: "100 из кошелька", ext: "50 в кошелёк" }[plusUi.kind] || "кофе 4,5 из кошелька" }[tab];
     var body = m.querySelector("#plusBody");
-    body.innerHTML = tpl("<label class='plus-lbl' for='plusQ'>Опиши в свободном формате</label><div class='plus-qw'><input id='plusQ' class='plus-q' autocomplete='off' placeholder='например: {ex}' value='{text}'><span class='plus-amt' id='plusAmt' aria-live='polite'></span></div>" +
+    body.innerHTML = tpl("<label class='plus-lbl' for='plusQ'>Что и сколько</label><div class='plus-qw'><input id='plusQ' class='plus-q' autocomplete='off' placeholder='например: {ex}' value='{text}'><span class='plus-amt' id='plusAmt' aria-live='polite'></span></div>" +
       "<div class='plus-chips' id='plusChips'></div><div id='plusWhere'></div><button type='button' class='btn primary plus-go' id='plusGo'>Записать</button>{!foot}", {
         ex: ex, text: plusUi.text,
         foot: tab === "cash" && Cash.cashState().since ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button><a class='plus-more' href='#cash'>История и карманы ›</a></div>" : tab !== "cash" ? "<div class='plus-foot'><button type='button' class='linkish plus-form' id='plusForm'>Заполнить по полям</button>" + (tab === "shared" ? "<a class='plus-more' href='#shared'>Лента общих ›</a>" : "<a class='plus-more' href='#log'>История записей ›</a>") + "</div>" : "<a class='plus-more' href='#cash'>История и карманы ›</a>" });
@@ -247,8 +247,8 @@
     var tab = plusUi.tab, p = phParse(plusUi.text, tab === "shared" || tab === "cash"), o = plusUi.over, md = { tab: tab, cents: o.cents !== undefined ? o.cents : p.cents, date: o.date || p.date || E.todayISO() };
     if (tab === "spend" || tab === "income") {
       var ci = tab === "income" ? phCat(p.words, true) : spendCat(p.words);
-      md.cat = o.cat || (ci ? ci.id : (tab === "income" ? ((cats().find(function (c) { return c.block === "income" && !c.archived; }) || {}).id) : defaultCat()));
-      md.catSure = !!(o.cat || ci); // false — категорию не узнала, подставлена последняя или «продукты»
+      md.cat = o.cat || (ci ? ci.id : (tab === "income" ? ((cats().find(function (c) { return c.block === "income" && !c.archived; }) || {}).id) : otherCat()));
+      md.catSure = !!(o.cat || ci); // false — категорию не узнала, трата идёт в «прочее»
       md.note = p.words.filter(function (w, i) { return !ci || i !== ci.used; }).join(" ");
       md.word = ci ? null : p.words[0];
     } else if (tab === "shared") {
@@ -343,7 +343,7 @@
     if (!plusUi.text.trim() && !(md.tab === "cash" && md.cash)) { chips.innerHTML = ""; where.innerHTML = ""; return; }
     if (md.tab === "spend" || md.tab === "income") {
       html += plusChip(md.cents ? (md.tab === "income" ? "+" : "−") + E.fmt(md.cents, { cur: "€" }) : "сумма?", "strong" + (md.cents ? "" : " miss"));
-      html += plusChip(catName(md.cat) + " ▾", md.catSure ? "" : "ask", tpl("<select data-o='cat' aria-label='{a}'>{!o}</select>", { a: md.catSure ? "Категория" : "Категорию не узнала — выбери", o: catOptions(md.cat, md.tab === "income" ? function (c) { return c.block === "income"; } : function (c) { return c.block !== "income" && c.block !== "savings"; }) }));
+      html += plusChip(catName(md.cat) + " ▾", "", tpl("<select data-o='cat' aria-label='{a}'>{!o}</select>", { a: md.catSure ? "Категория" : "Категорию не узнала — записываю в прочее", o: catOptions(md.cat, md.tab === "income" ? function (c) { return c.block === "income"; } : function (c) { return c.block !== "income" && c.block !== "savings"; }) }));
       html += dateChip;
       var rep = plusUi.over.rep || "no";
       html += plusChip({ no: "не повторять", month: "каждый месяц", week: "каждую неделю" }[rep] + " ▾", rep === "no" ? "soft" : "", "<select data-o='rep'>" +
@@ -359,9 +359,9 @@
         wh = envRows(env, md.cents);
       }
       else if (md.cents) {
-        var r = E.compute(state, ys), cell = r.cells[md.cat][wk.idx], before = cell ? cell.cents : 0, v = md.tab === "income" ? md.cents : -md.cents;
+        var r = E.compute(state, ys), cell = (r.cells[md.cat] || [])[wk.idx], before = cell ? cell.cents : 0, v = md.tab === "income" ? md.cents : -md.cents;
         wh = tpl("<div class='pw-row'><span>План · {wk} · {cat}</span><b>{a} → {b}</b></div>{!ask}", {
-          ask: md.catSure || md.tab === "income" ? "" : tpl("<div class='pw-sub pw-ask'>Категорию не узнала — поставила «{c}». Можно выбрать другую.</div>", { c: catName(md.cat) }),
+          ask: md.catSure || !md.word || md.tab === "income" ? "" : tpl("<div class='pw-sub'>Выберешь категорию — запомню это слово.</div>", {}),
           wk: shortWeek(ys, wk.idx).replace(/([а-я]{3})[а-я]+$/, "$1"), cat: catName(md.cat), a: E.fmt(before, { cur: "€", dec: 0 }), b: E.fmt(before + v, { cur: "€", dec: 0 }) });
       }
       // «В обращении» не показываем — разница всегда равна сумме. Предупреждаем, только если трата уводит самый низкий остаток в минус
@@ -440,7 +440,7 @@
       if (pg && pyOk && md.cents) {
         if (pmode === "in") wh += envRows(penv, md.cents);
         else if (pmode === "over") {
-          var pcell = E.compute(state, pys2).cells[pc][pw2.idx], pb = pcell ? pcell.cents : 0;
+          var pcell = (E.compute(state, pys2).cells[pc] || [])[pw2.idx], pb = pcell ? pcell.cents : 0;
           wh += tpl("<div class='pw-row'><span>План · {wk} · {cat}</span><b>{a} → {b}</b></div>", { wk: shortWeek(pys2, pw2.idx).replace(/([а-я]{3})[а-я]+$/, "$1"), cat: catName(pc), a: E.fmt(pb, { cur: "€", dec: 0 }), b: E.fmt(pb - md.cents, { cur: "€", dec: 0 }) });
         } else if (pg.unknown) wh += "<div class='pw-sub'>Категорию не узнала — выбери строку, если хочешь внести в план.</div>";
       }
@@ -475,6 +475,7 @@
       var wk = E.weekOfDate(md.date), ys = wk && String(wk.year);
       if (!wk || !state.years[ys] || state.years[ys].archived) { toast("Плана на эту дату нет"); return; }
       var rep = plusUi.over.rep || "no", envSaved = false;
+      md.cat = ensureCat(md.cat);
       if (rep !== "no") {
         var yr = state.years[ys], v = md.tab === "income" ? md.cents : -md.cents;
         yr.recurring = yr.recurring || [];
@@ -483,7 +484,7 @@
         yr.log = yr.log || []; yr.log.push({ id: E.uid("l"), ts: Date.now(), date: md.date, w: wk.idx, cat: md.cat, cents: v, rule: rid, rep: rep, note: md.note || "", src: "plus" });
       } else if ((envSaved = md.tab === "spend" && envDefaultIn(md) && !!weekEnv(ys, md.cat, wk.idx))) logSpend(ys, md.cat, wk.idx, md.cents, md.note, { src: "plus", date: md.date });
       else addToCell(ys, md.cat, wk.idx, String(md.cents / 100), md.note, { src: "plus", date: md.date });
-      state.settings.lastCat = md.cat;
+      if (md.catSure) state.settings.lastCat = md.cat;
       state.settings.recentCats = [md.cat].concat((state.settings.recentCats || []).filter(function (x) { return x !== md.cat; })).slice(0, 6);
       if (md.word && plusUi.over.cat) { state.settings.phraseCats = state.settings.phraseCats || {}; state.settings.phraseCats[phStem(md.word)] = md.cat; }
       closeModal(); toast((md.tab === "income" ? "Доход " : "") + E.fmt(md.cents, { cur: "€" }) + " → «" + catName(md.cat) + "», " + (rep === "month" ? "каждый месяц с " + shortWeek(ys, wk.idx) : rep === "week" ? "каждую неделю с " + shortWeek(ys, wk.idx) : shortWeek(ys, wk.idx) + (envSaved ? " · уже в плане" : ""))); changed();
@@ -501,7 +502,7 @@
       var ntx = { id: E.uid("t"), ts: Date.now(), date: md.date, kind: k, cents: md.cents, from: k === "in" || k === "ext" ? null : cur.from, to: k === "spend" || k === "out" ? null : cur.to, note: cur.note };
       var pcat = cashPlanCat(md), pw = E.weekOfDate(md.date), pys = pw && String(pw.year), inPlan = "";
       if (pcat && pw && state.years[pys] && !state.years[pys].archived) {
-        ntx.plan = cashToPlan(pys, pcat, pw.idx, md.cents, (cur.note || "") + " (нал)", plusUi.over.cashEnv || "in"); inPlan = cashPlanToast(ntx);
+        ntx.plan = cashToPlan(pys, ensureCat(pcat), pw.idx, md.cents, (cur.note || "") + " (нал)", plusUi.over.cashEnv || "in"); inPlan = cashPlanToast(ntx);
       }
       c.tx.push(ntx);
       closeModal(); toast("Записано: " + (cur.note || "наличка") + " " + E.fmt(md.cents, { cur: "€" }) + inPlan); changed();
@@ -543,7 +544,7 @@
         if (f.plan.checked) {
           var pw = E.weekOfDate(date), pys = pw && String(pw.year);
           if (!pw || !state.years[pys] || state.years[pys].archived) toast("Плана на эту дату нет — в план не вношу");
-          else { ntx.plan = cashToPlan(pys, f.cat.value, pw.idx, v, (note || "") + " (нал)", f.env.value); inPlan = cashPlanToast(ntx); }
+          else { ntx.plan = cashToPlan(pys, ensureCat(f.cat.value), pw.idx, v, (note || "") + " (нал)", f.env.value); inPlan = cashPlanToast(ntx); }
         }
         c.tx.push(ntx); closeModal(); toast("Записано: " + (note || "наличка") + " " + E.fmt(v, { cur: Cash.pocketCur(ntx.from) }) + inPlan); changed();
       }
@@ -570,5 +571,5 @@
   }
 
   // для других экранов — только это; остальное внутри модуля
-  window.Plus = { phParse: phParse, phCat: phCat, plusSheet: plusSheet, sharedSignal: sharedSignal, sharedFromNote: sharedFromNote };
+  window.Plus = { phParse: phParse, phCat: phCat, spendCat: spendCat, plusSheet: plusSheet, sharedSignal: sharedSignal, sharedFromNote: sharedFromNote };
 })();

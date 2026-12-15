@@ -21,6 +21,25 @@
     $main.querySelectorAll("[data-year]").forEach(function (b) { b.onclick = function () { cb(b.dataset.year); }; });
   }
 
+  // Короткие имена блоков для таблицы: полные в столбце обрезались, и «Подписки + телефон ES» и «RU» было не отличить
+  var BLOCK_SHORT = { base: "Базовые", periodic: "Периодические", subs_es: "Подписки ES", subs_ru: "Подписки RU (₽)", savings: "В накопления" };
+  // Столбцы — ровно целое число на экран, прокрутка встаёт по границе столбца. Иначе крайнее число обрезается,
+  // и от «−1 026,57» остаётся «1 026,57»: трата выглядит как доход.
+  function fitCols(wrap) {
+    var t = wrap.querySelector("table.g"), ths = [].slice.call(t.querySelectorAll("thead tr:last-child th")).filter(function (th) { return !th.matches(".sticky, .sticky2"); });
+    var pin = 0; t.querySelectorAll("thead tr:last-child .sticky, thead tr:last-child .sticky2").forEach(function (th) { pin += th.offsetWidth; });
+    t.classList.remove("gfit"); // «Год» чуть шире месяца — его в расчёт не берём, иначе на телефоне вместо трёх месяцев два
+    var need = Math.ceil(Math.max.apply(null, (t.matches(".g-months") ? ths.slice(0, -1) : ths).map(function (th) { return th.getBoundingClientRect().width; }))), room = wrap.clientWidth - pin, n = Math.max(1, Math.min(ths.length, Math.floor(room / need)));
+    if (room < need) return pin;
+    t.style.setProperty("--colw", Math.floor(room / n * 100) / 100 + "px"); wrap.style.scrollPaddingLeft = pin + "px"; wrap.style.setProperty("--pin", pin + "px"); t.classList.add("gfit");
+    return pin;
+  }
+  function keepFit(wrap) {
+    fitCols(wrap);
+    if (!window.ResizeObserver) return;
+    var w0 = wrap.clientWidth, ro = new ResizeObserver(function () { if (!wrap.isConnected) return ro.disconnect(); if (wrap.clientWidth !== w0) { w0 = wrap.clientWidth; fitCols(wrap); } });
+    ro.observe(wrap);
+  }
   routes.year = function () {
     $main.classList.add("wide");
     var y = ui.gridYear && state.years[ui.gridYear] ? ui.gridYear : ui.year, yr = state.years[y];
@@ -41,11 +60,11 @@
       o: ys.map(function (yy) { return tpl("<option value='{y}'{!s}>{y}{a}</option>", { y: yy, s: yy === y ? " selected" : "", a: state.years[yy].archived ? " · архив" : "" }); }).join(""),
       nw: RO() ? "" : tpl("<option value='new'>+ план на {n}</option>", { n: last + 1 }) });
     var html = tpl("<div class='plan-head'><h1>План</h1></div><div class='plan-tools'>{!sw}<span class='spacer'></span>{!sel}</div>", { sw: modeSw, sel: yearSel }) +
-      (mode === "weeks" && !ro ? "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить: Enter — вниз, Tab — вправо. С клавиатуры: стрелки — по ячейкам, Enter — изменить. На название строки — переименовать. <span style='color:var(--rec)'>Серым</span> — регулярные, <span style='color:var(--manual)'>синим</span> — вписано вручную.</p>" : "");
+      (mode === "weeks" && !ro ? (window.matchMedia("(max-width: 820px)").matches ? "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить.</p>" : "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить: Enter — вниз, Tab — вправо. С клавиатуры: стрелки — по ячейкам, Enter — изменить. На название строки — переименовать. <span style='color:var(--rec)'>Серым</span> — регулярные, <span style='color:var(--manual)'>синим</span> — вписано вручную.</p>") : "");
     if (mode === "months") return yearByMonths(y, r, html);
 
     var head1 = tpl("<tr><th class='sticky'>{y}</th><th class='sticky2'>регулярно</th>", { y: y }), head2 = "<tr><th class='sticky'></th><th class='sticky2'>сумма · недели</th>";
-    for (var m = 0; m < 12; m++) head1 += tpl("<th colspan='5' class='mstart' style='text-align:left'>{m}</th>", { m: E.MONTHS[m] });
+    for (var m = 0; m < 12; m++) head1 += tpl("<th colspan='5' class='mstart' style='text-align:left'><span class='gm-name'>{m}</span></th>", { m: E.MONTHS[m] });
     weeks.forEach(function (wk) { head2 += tpl("<th class='{a}{b}'>{l}</th>", { a: wk.wim === 1 ? "mstart " : "", b: wk.idx === nowIdx ? "now" : "", l: wk.label }); });
     var body = "";
     function tds(arr, cls, opts) {
@@ -63,7 +82,7 @@
       var openW = ui.planOpen || (ui.planOpen = { income: true, base: true }), isOpenW = !!openW[b.id];
       // строка блока: сумма по неделе (как в «Месяцах», без рублёвых статей) — видна и в свёрнутом виде
       var bw = weeks.map(function (wk) { var t = 0, any = false; list.forEach(function (c) { var x = r.cells[c.id][wk.idx]; if (x && c.currency !== "RUB") { t += x.cents; any = true; } }); return any ? t : null; });
-      body += tpl("<tr class='blk tog' data-blk='{id}'><td class='sticky'>{arr}{n}</td><td class='sticky2'></td>{!tds}</tr>", { id: b.id, arr: isOpenW ? "▾ " : "▸ ", n: b.name, tds: tds(bw, function () { return ""; }, { fmt: function (v) { return E.fmt(rnd(v), { dec: 0 }); } }) });
+      body += tpl("<tr class='blk tog' data-blk='{id}'><td class='sticky'>{arr}{n}</td><td class='sticky2'></td>{!tds}</tr>", { id: b.id, arr: isOpenW ? "▾ " : "▸ ", n: BLOCK_SHORT[b.id] || b.name, tds: tds(bw, function () { return ""; }, { fmt: function (v) { return E.fmt(rnd(v), { dec: 0 }); } }) });
       list.forEach(function (c) {
         if (!isOpenW) return;
         body += tpl("<tr><td class='sticky{cn}' title='{t}'{!dc}>{n}{!b}</td><td class='sticky2' data-rules='{id}'>{r}</td>", {
@@ -86,8 +105,8 @@
     var plusFmt = { fmt: function (v) { return E.fmt(rnd(v), { plus: true }); } };
     if (!yr.archived) {
       var alert = state.settings.diffAlert;
-      body += trow("tot sep", "В обращении (расчёт)", "старт " + E.fmt(rnd(r.start.obr)), tds(r.obr));
-      body += trow("tot", "Факт (сумма счетов)", "", tds(r.fact, function () { return RO() ? "" : "click"; }, { attr: function (wk) { return tpl(" data-recon='{w}'", { w: wk.idx }); } }));
+      body += trow("tot sep", "В обращении", "старт " + E.fmt(rnd(r.start.obr)), tds(r.obr));
+      body += trow("tot", "Факт", "", tds(r.fact, function () { return RO() ? "" : "click"; }, { attr: function (wk) { return tpl(" data-recon='{w}'", { w: wk.idx }); } }));
       body += trow("tot", "Расхождение", "", tds(r.diff, function (v) { return v !== null && v < alert ? "bad" : v > 0 ? "good" : ""; }, plusFmt));
       body += grp("Капитал", "старт");
       body += trow("minor", "в обращении € (факт, если внесён)", E.fmt(rnd(r.start.obr)), tds(r.base));
@@ -102,7 +121,7 @@
       body += trow("tot", "изменение за месяц", "", tds(r.dmonth, function (v) { return v === null ? "" : v > 0 ? "good" : ""; }, plusFmt));
       // СЧЕТА и СВЕРКА НАКОПЛЕНИЙ — как в таблице: остатки по неделям, правятся прямо в ячейке
       var accs = state.accounts.slice().sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); }).filter(function (a) { return !a.archived || Object.keys(yr.recon || {}).some(function (k) { return yr.recon[k][a.id]; }); });
-      body += grp("Счета — остатки (сверка)");
+      body += grp("Остатки");
       accs.forEach(function (a) {
         body += tpl("<tr class='acc'><td class='sticky' title='{n}'>{n}{!cur}{!info}</td><td class='sticky2'>{from}</td>", {
           n: a.name, cur: E.accCur(a) !== "EUR" ? tpl(" <span class='badge'>{c}</span>", { c: E.accCur(a) === "RUB" ? "₽" : "$" }) : "", info: a.kind === "info" ? " <span class='badge'>справка</span>" : "",
@@ -115,7 +134,7 @@
         });
         body += "</tr>";
       });
-      body += grp("Сверка накоплений", "остаток целиком");
+      body += grp("Накопления", "остаток целиком");
       E.CAPITAL_ROWS.forEach(function (cr) {
         body += tpl("<tr class='minor'><td class='sticky'>{n}</td><td class='sticky2'></td>", { n: cr.name });
         weeks.forEach(function (wk) {
@@ -131,12 +150,12 @@
     $main.innerHTML = html;
 
     bindYearHead();
-    var wrap = document.getElementById("gridWrap");
-    var focusM = ui.gridFocusMonth; ui.gridFocusMonth = null;
-    if (focusM === null || focusM === undefined) { if (ui.gridScroll && ui.gridScroll.y === y) { wrap.scrollLeft = ui.gridScroll.left; wrap.scrollTop = ui.gridScroll.top; focusM = -1; } else if (nowIdx >= 0) focusM = Math.floor(nowIdx / 5); }
+    var wrap = document.getElementById("gridWrap"); keepFit(wrap);
+    var focusCol = null, focusM = ui.gridFocusMonth; ui.gridFocusMonth = null;
+    if (focusM === null || focusM === undefined) { if (ui.gridScroll && ui.gridScroll.y === y) { wrap.scrollLeft = ui.gridScroll.left; wrap.scrollTop = ui.gridScroll.top; focusM = -1; } else if (nowIdx >= 0) { focusM = Math.floor(nowIdx / 5); if (window.matchMedia("(max-width: 820px)").matches) focusCol = nowIdx; } }
     if (focusM >= 0) {
       // показать месяц целиком, сразу за закреплёнными столбцами
-      var first = wrap.querySelectorAll("thead tr:nth-child(2) th")[2 + focusM * 5];
+      var first = wrap.querySelectorAll("thead tr:nth-child(2) th")[2 + (focusCol !== null ? focusCol : focusM * 5)]; // на телефоне — сразу текущая неделя
       var pinned = wrap.querySelector("thead .sticky").offsetWidth + (wrap.querySelector("thead .sticky2").offsetWidth || 0);
       if (first) wrap.scrollLeft = Math.max(0, first.getBoundingClientRect().left - wrap.getBoundingClientRect().left - pinned);
     }
@@ -302,7 +321,7 @@
       });
       var isOpen = !!openB[b.id];
       body += tpl("<tr class='blk tog' data-blk='{id}'><td class='sticky'>{arr}{n}</td>{!cells}<td class='v ro'>{tot}</td></tr>", {
-        id: b.id, arr: isOpen ? "▾ " : "▸ ", n: b.name, cells: bsum.map(function (v, m) { return mc(m, v ? E.fmt(rnd(v)) : ""); }).join(""), tot: btot ? E.fmt(rnd(btot)) : "" });
+        id: b.id, arr: isOpen ? "▾ " : "▸ ", n: BLOCK_SHORT[b.id] || b.name, cells: bsum.map(function (v, m) { return mc(m, v ? E.fmt(rnd(v)) : ""); }).join(""), tot: btot ? E.fmt(rnd(btot)) : "" });
       if (isOpen) body += rowsHtml + (RO() ? "" : tpl("<tr class='add-row'><td class='sticky'><button type='button' class='linkish' data-cadd='{id}'>+ строка</button></td><td colspan='13'></td></tr>", { id: b.id }));
     });
     function totRow(label, key, cls) {
@@ -310,24 +329,27 @@
       return tpl("<tr class='{c}'><td class='sticky'>{l}</td>{!cells}<td class='v ro'>{!tot}</td></tr>", { c: cls || "tot", l: label, cells: cells, tot: key === "cap" ? "" : tpl("<b>{t}</b>", { t: E.fmt(rnd(t)) }) });
     }
     body += totRow("Доходы", "income", "tot sep") + totRow("Расходы", "total");
-    var lastFact = function (m) { for (var w3 = m * 5 + 4; w3 >= m * 5; w3--) if (r.fact[w3] !== null && r.fact[w3] !== undefined) return r.fact[w3]; return null; };
+    var lastFact = function (m) { if (!r.fact) return null; for (var w3 = m * 5 + 4; w3 >= m * 5; w3--) if (r.fact[w3] !== null && r.fact[w3] !== undefined) return r.fact[w3]; return null; };
     // строка подвала: подпись (HTML своего кода) и значение месяца
     var frow = function (label, val) { return tpl("<tr><td class='sticky'>{!l}</td>{!cells}<td></td></tr>", { l: label, cells: mon.map(function (row, m) { return mc(m, val(row, m)); }).join("") }); };
     var num = function (v) { return v === null || v === undefined ? "" : E.fmt(rnd(v)); };
-    body += tpl("<tr class='tot'><td class='sticky'>По сверке</td>{!cells}<td></td></tr>", { cells: mon.map(function (row, m) { return mc(m, num(lastFact(m))); }).join("") });
-    var savT = savTotal(r);
-    var foot = frow("В обращении <button type='button' class='q-btn qd' data-explain='obr' aria-label='Что такое «в обращении»'>?</button><small class='foot-sub'>на конец месяца</small>", function (row, m) { return num(r.base[m * 5 + 4]); }) +
+    if (r.fact) body += tpl("<tr class='tot'><td class='sticky'>По сверке</td>{!cells}<td></td></tr>", { cells: mon.map(function (row, m) { return mc(m, num(lastFact(m))); }).join("") });
+    // архивный год: остатков по неделям нет — только капитал (раньше «Месяцы» за такой год не открывались)
+    var savT = r.fact ? savTotal(r) : null;
+    var foot = (!r.fact ? "" : frow("В обращении <button type='button' class='q-btn qd' data-explain='obr' aria-label='Что такое «в обращении»'>?</button><small class='foot-sub'>на конец месяца</small>", function (row, m) { return num(r.base[m * 5 + 4]); }) +
       // как в Google Таблице: капитал = в обращении + накопления + рубли по курсу
       frow("Накопления", function (row, m) { return num(savT[m * 5 + 4]); }) +
-      (r.rubEur.some(function (v) { return v; }) ? frow("Рубли в €", function (row, m) { var v = r.rubEur[m * 5 + 4]; return v ? E.fmt(rnd(v)) : ""; }) : "") +
+      (r.rubEur.some(function (v) { return v; }) ? frow("Рубли в €", function (row, m) { var v = r.rubEur[m * 5 + 4]; return v ? E.fmt(rnd(v)) : ""; }) : "")) +
       frow("Капитал<small class='foot-sub'>на конец месяца</small>", function (row) { return num(row.cap); });
     html += tpl("<div class='grid-wrap' id='gridWrap'><table class='g g-months'><thead>{!head}</thead><tbody>{!body}</tbody><tfoot class='plan-foot'>{!foot}</tfoot></table></div>", { head: head, body: body, foot: foot });
     $main.innerHTML = html;
     bindYearHead();
-    var wrap = document.getElementById("gridWrap");
+    var wrap = document.getElementById("gridWrap"); keepFit(wrap);
     if (nowM > 0) requestAnimationFrame(function () {
       var th = wrap.querySelectorAll("thead th")[1 + nowM], pin = wrap.querySelector("thead .sticky").offsetWidth;
-      if (th) wrap.scrollLeft = Math.max(0, th.getBoundingClientRect().left - wrap.getBoundingClientRect().left - pin - th.offsetWidth);
+      if (!th) return;
+      var to = th.getBoundingClientRect().left - wrap.getBoundingClientRect().left - pin - th.offsetWidth, mx = wrap.scrollWidth - wrap.clientWidth;
+      wrap.scrollLeft = to > mx - 8 ? mx : Math.max(0, to); // у самого края — до упора, чтобы «Год» был виден целиком
     });
     wrap.addEventListener("click", function (e) {
       var gs = e.target.closest("[data-gs]");
@@ -708,10 +730,10 @@
         fm.onsubmit = function (e) {
           e.preventDefault();
           var t = fm.q.value.trim(); if (!t) return;
-          var inc = fm.dataset.kind === "income", ph = Plus.phParse(t, true), ci = Plus.phCat(ph.words, inc);
+          var inc = fm.dataset.kind === "income", ph = Plus.phParse(t, true), ci = inc ? Plus.phCat(ph.words, true) : Plus.spendCat(ph.words);
           if (!ph.cents) { toast("Не вижу сумму — допиши число"); return; }
           var firstInc = cats().find(function (c) { return c.block === "income" && !c.archived; });
-          var cat = ci ? ci.id : inc ? (firstInc && firstInc.id) : defaultCat();
+          var cat = ci ? ci.id : inc ? (firstInc && firstInc.id) : ensureCat(otherCat());
           if (!cat) { toast("Нет категории для доходов — добавь её в «Настройках»"); return; }
           var note = ph.words.filter(function (x, i) { return !ci || i !== ci.used; }).join(" ");
           var dd = ph.date && E.weekOfDate(ph.date) && E.weekOfDate(ph.date).idx === w ? ph.date : wk.from, wk2 = E.weekOfDate(dd);

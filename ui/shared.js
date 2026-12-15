@@ -611,9 +611,7 @@
     if (sh) {
       var balV = S.balance(sh.expenses).EUR || 0;
       var sets = sh.expenses.filter(function (e) { return e.kind === "settlement"; }).map(function (e) { return e.date; }).sort(), lastS = sets.length ? sets[sets.length - 1] : null;
-      var after = spendEx.filter(function (e) { return (!lastS || e.date > lastS) && e.date <= today; }).map(function (e) { return e.date; }).sort();
-      var days = after.length ? Math.round((new Date(today + "T12:00:00") - new Date(after[0] + "T12:00:00")) / 864e5) : 0;
-      var lead4 = Math.abs(balV) < 100 ? "Вы в расчёте." : days > 0 ? "Долг копится уже " + days + " " + plural(days, "день", "дня", "дней") + "." : "";
+      var lead4 = Math.abs(balV) < 100 ? "Вы в расчёте." : ""; // дней долга не считаем: перевод мог закрыть его не целиком
       var b4 = tpl("<div class='us-bal ut-bal'><div class='ub-tx'><div class='small muted'>{who}</div>{!sum}</div>{!btn}</div><p class='an-note'>{last}</p>", {
         who: Math.abs(balV) < 100 ? "Баланс" : balV > 0 ? pName + " должна тебе" : "Ты должна " + nameDative(pName), sum: big(Math.abs(balV)),
         btn: Math.abs(balV) >= 100 && !RO() ? "<button type='button' class='btn ut-settle-btn' data-iact='settle'>Рассчитаться</button>" : "",

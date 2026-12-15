@@ -525,6 +525,12 @@ function applyFx() {
   if (!BudgetFx.apply(state.settings, null, E.todayISO())) return;
   changed(false, "Курс обновлён"); toast("Курс " + fxNum(state.settings.rate) + " ₽");
 }
+// С Главной: сначала показать «было → станет», курс меняется только по кнопке (15 дек: раньше менялся сразу по нажатию)
+function askFx() {
+  var dr = window.BudgetFx ? BudgetFx.drift(state.settings) : []; if (!dr.length) return render();
+  askConfirm("Поставить сегодняшний курс? За 1\u00A0€: " + dr.map(function (x) { return FX_SIGN[x.cur] + "\u00A0" + fxNum(x.mine) + "\u00A0→\u00A0" + fxNum(x.now); }).join(", ") +
+    ". Капитал и траты в этих валютах пересчитаются.", "Поставить", function () { applyFx(); render(); });
+}
 // после запуска: взять курс на сегодня; если он заметно ушёл — показать пункт на Главной
 function loadFx() {
   if (!window.BudgetFx) return;
@@ -568,7 +574,7 @@ function bindFxMissing() { $main.querySelectorAll("[data-fixfx]").forEach(functi
 function numShow(expr) { return String(expr === null || expr === undefined ? "" : expr).replace(/(\d)\.(\d)/g, "$1,$2"); }
 function absIfPlain(expr) { var v = String(expr || "").trim(); return /^-\d+([.,]\d+)?$/.test(v) ? v.slice(1) : v; }
 function cats() { return state.categories.slice().sort(function (a, b) { return a.sort - b.sort; }); }
-function catName(id) { var c = state.categories.find(function (x) { return x.id === id; }); return c ? c.name : id; }
+function catName(id) { if (id === OTHER_CAT) return "прочее"; var c = state.categories.find(function (x) { return x.id === id; }); return c ? c.name : id; }
 function years() { return Object.keys(state.years).sort(); }
 function activeYears() { return years().filter(function (y) { return !state.years[y].archived; }); }
 function toast(msg) {
@@ -593,7 +599,7 @@ function weekOpts(year, sel, mark) {
   }).join("");
 }
 function catOptions(sel, filter) {
-  var out = "";
+  var out = sel === OTHER_CAT ? tpl("<option value='{id}' selected>прочее</option>", { id: OTHER_CAT }) : "";
   E.BLOCKS.forEach(function (b) {
     var list = cats().filter(function (c) { return c.block === b.id && !c.archived && (!filter || filter(c)); });
     if (!list.length) return;
@@ -967,6 +973,23 @@ function keepCard(b) {
 }
 
 // Внести трату в любую дату: прошлую или будущую
+// Трату не узнала по словам — она идёт в «прочее» (решение 15 дек). Своей строки может ещё не быть:
+// тогда до записи это условный OTHER_CAT, а настоящая строка появляется в ensureCat — при сохранении, не при вводе.
+var OTHER_CAT = "__other";
+function otherCat() {
+  var c = cats().find(function (x) { return !x.archived && x.currency !== "RUB" && x.block !== "income" && x.block !== "savings" && /^(проч|разное|другое|остальное)/i.test(x.name); });
+  return c ? c.id : OTHER_CAT;
+}
+function ensureCat(id) {
+  if (id !== OTHER_CAT) return id;
+  var has = otherCat(); if (has !== OTHER_CAT) return has;
+  var sorts = state.categories.filter(function (c) { return c.block === "periodic"; }).map(function (c) { return c.sort; });
+  var nc = { id: E.uid("c"), name: "прочее", block: "periodic", currency: "EUR", mandatory: false, link: null, sort: sorts.length ? Math.max.apply(null, sorts) + 0.01 : 999, archived: false };
+  state.categories.push(nc); state._ver = (state._ver || 0) + 1; // расчёт кэшируется по _ver: без этого новой строки в нём нет
+  // черновик сверки категорий не хранит — строка нужна и в самом бюджете, иначе после «Завершить» сумма останется без строки
+  if (inDraft() && myState !== state) myState.categories.push(cloneJ(nc));
+  return nc.id;
+}
 function defaultCat() {
   var c = state.categories.find(function (x) { return x.id === state.settings.lastCat && !x.archived; }) ||
     state.categories.find(function (x) { return x.block === "base" && !x.archived && /продукт/i.test(x.name); }) ||
@@ -1000,7 +1023,7 @@ function spendModal(o) {
     "<div class='m-foot'><button class='btn ghost' data-act='cancel'>Отмена</button><button class='btn primary' data-act='ok'>{okT}</button></div>", {
       okT: o.edit ? "Сохранить" : "Добавить", envIn: o.envOver ? "" : " selected", envOver: o.envOver ? " selected" : "",
       lead: o.edit ? "Старая сумма уйдёт из Плана, новая встанет в неделю по дате." : "Дата любая — прошлая или будущая.",
-      title: o.edit ? "Изменить запись" : o.income ? "Внести доход" : "Внести трату", date: date, note: o.note || "", amount: o.amount || "", // сумма из «+» → «Заполнить по полям» ph: o.income ? "например, бонус за квартал" : "например, шопинг",
+      title: o.edit ? "Изменить запись" : o.income ? "Внести доход" : "Внести трату", date: date, note: o.note || "", amount: o.amount || "", ph: o.income ? "например, бонус за квартал" : "например, шопинг",
       days: [["Сегодня", 0], ["Вчера", -1], ["Неделю назад", -7]].map(function (x) { return tpl("<button type='button' class='chip' data-dd='{1}'>{0}</button>", x); }).join(""),
       chips: chipCats.map(function (c) { return tpl("<button type='button' class='chip{on}' data-cc='{id}'>{n}</button>", { on: c.id === dc ? " on" : "", id: c.id, n: c.name }); }).join(""),
       selOn: inChips ? "" : " on", selT: inChips ? "другая ▾" : catName(dc) + " ▾",
@@ -1041,17 +1064,17 @@ function spendModal(o) {
       // изменение записи из «Истории записей»: сначала проверить сумму, потом снять старую запись и внести новую
       try { if (E.exprCents(f.v.value) === null) { f.v.focus(); return; } } catch (err) { toast("Ошибка в сумме: " + err.message); return; }
       var src = "form";
-      var inEnv = !!envNow() && f.env.value === "in";
+      var inEnv = !!envNow() && f.env.value === "in", cid = ensureCat(f.cat.value);
       if (o.edit) { var old = ((state.years[o.edit.year] || {}).log || []).find(function (z) { return z.id === o.edit.id; }); if (old) src = old.src || src; removeLogged(o.edit.year, o.edit.id); }
       try {
-        if (inEnv) logSpend(t.year, f.cat.value, t.week, Math.abs(E.exprCents(f.v.value)), f.note.value, { src: src, date: f.d.value });
-        else addToCell(t.year, f.cat.value, t.week, f.v.value, f.note.value, { src: src, date: f.d.value });
+        if (inEnv) logSpend(t.year, cid, t.week, Math.abs(E.exprCents(f.v.value)), f.note.value, { src: src, date: f.d.value });
+        else addToCell(t.year, cid, t.week, f.v.value, f.note.value, { src: src, date: f.d.value });
       } catch (err) { toast("Ошибка в сумме: " + err.message); return; }
-      state.settings.lastCat = f.cat.value;
-      state.settings.recentCats = [f.cat.value].concat((state.settings.recentCats || []).filter(function (x) { return x !== f.cat.value; })).slice(0, 6);
+      state.settings.lastCat = cid;
+      state.settings.recentCats = [cid].concat((state.settings.recentCats || []).filter(function (x) { return x !== cid; })).slice(0, 6);
       closeModal(); if (o.after) o.after(t);
-      if (o.edit) { changed(false, "Запись изменена"); toast("Сохранено · " + catName(f.cat.value) + ", " + shortWeek(t.year, t.week)); return; }
-      toast("Добавлено в «" + catName(f.cat.value) + "» · " + shortWeek(t.year, t.week)); changed();
+      if (o.edit) { changed(false, "Запись изменена"); toast("Сохранено · " + catName(cid) + ", " + shortWeek(t.year, t.week)); return; }
+      toast("Добавлено в «" + catName(cid) + "» · " + shortWeek(t.year, t.week)); changed();
     }
     f.onsubmit = function (e) { e.preventDefault(); ok(); };
     m.querySelector("[data-act=ok]").onclick = ok;
