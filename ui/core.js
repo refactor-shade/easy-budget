@@ -391,11 +391,13 @@ var GROUP_TITLE = { plan: "План", us: "Мы", analysis: "Анализ" };
 // «‹ Назад» ведёт туда, откуда пришла; если пришла по ссылке извне — в раздел по умолчанию
 var ROUTE_TITLE = { log: "История записей", home: "Главная", year: "План", recurring: "Регулярные", recon: "Сверка", cash: "Наличка", us: "Мы", shared: "Мы", tolog: "Общие в плане", other: "Прочее", insights: "Анализ", months: "Анализ", analysis: "Анализ", settings: "Настройки", help: "Справка" };
 var BACK_DEFAULT = { log: "year", cash: "home", settings: "home", help: "settings", week: "year", tolog: "shared", other: "shared" }; // у Сверки своя ссылка в шапке
+// откуда можно вернуться «назад»; из остальных мест — в раздел, где экран живёт (раньше из Налички вело в «Прочее»)
+var BACK_OK = { log: ["home", "year"], cash: ["home", "recon"], help: ["home", "settings"], tolog: ["shared", "home", "insights", "recon"], other: ["shared", "year", "insights"], recon: ["home", "year", "insights"], settings: ["home"] };
 function backHref(route, dflt) {
   dflt = dflt || BACK_DEFAULT[route];
   if (!dflt) return null;
   var from = ui.cameFrom && ui.cameFrom[route];
-  var to = from && from !== route && ROUTE_TITLE[from] ? from : dflt;
+  var to = from && (BACK_OK[route] || []).indexOf(from) >= 0 ? from : dflt;
   return ["#" + to, ROUTE_TITLE[to]];
 }
 function afterRender(route) {
@@ -415,9 +417,9 @@ function afterRender(route) {
   }
   var hasUrl = state && state.settings.sheetUrl && /^https:\/\/docs\.google\.com\//.test(state.settings.sheetUrl);
   // адрес таблицы проверен выше (только https://docs.google.com/), в атрибут — экранированным
-  var sheetA = g === "plan" && !RO() ? (hasUrl ? tpl("<a class='plan-sheet' href='{u}' target='_blank' rel='noopener'>Google Таблица ↗</a>", { u: state.settings.sheetUrl }) : "<button type='button' class='linkish plan-sheet' id='sheetAsk'>Google Таблица ↗</button>") : "";
+  var sheetA = g === "plan" && !RO() ? (hasUrl ? tpl("<a class='plan-sheet' href='{u}' target='_blank' rel='noopener'>Google<span class='ps-w'> Таблица</span> ↗</a>", { u: state.settings.sheetUrl }) : "<button type='button' class='linkish plan-sheet' id='sheetAsk'>Google<span class='ps-w'> Таблица</span> ↗</button>") : "";
   var html = tpl("<div class='sec-head'><h1>{t}</h1>{!right}</div><nav class='subtabs' aria-label='Раздел'>{!tabs}</nav>", {
-    t: GROUP_TITLE[g], right: g === "plan" ? tpl("<span class='sh-right'>{!y}<a class='plan-sheet' href='#log'>История записей</a>{!a}</span>", { y: route !== "year" ? ysel : "", a: sheetA }) : ysel,
+    t: GROUP_TITLE[g], right: g === "plan" ? tpl("<span class='sh-right'>{!y}<a class='plan-sheet' href='#log'>История<span class='ps-w'> записей</span></a>{!a}</span>", { y: route !== "year" ? ysel : "", a: sheetA }) : ysel,
     tabs: tabs.map(function (t) { return tpl("<a href='#{0}'{!on}>{1}</a>", { 0: t[0], 1: t[1], on: t[0] === route ? " class='on' aria-current='page'" : "" }); }).join("") });
   if (route === "us" && !RO()) html += viewablePeople().map(function (p) {
     return tpl("<button type='button' class='person-row card' data-who='{id}'><span class='pr-ic' aria-hidden='true'>{ic}</span><span class='pr-tx'><b>Бюджет {n}</b><span>{lvl}</span></span><span class='arr'>›</span></button>", {
@@ -1220,25 +1222,7 @@ function installModal() {
   });
 }
 
-// ---------- выводы: карточки и «бутерброд» (метод — ANALYSIS_METHOD.md) ----------
-function insightCard(c, zone) {
-  return tpl("<div class='card insight {z}'><div class='ic' aria-hidden='true'>{ic}</div><div><b>{h}</b>{!gl}<p>{p}</p>{!act}</div></div>", {
-    z: zone, ic: c.ic || "·", h: c.h, p: c.p,
-    gl: c.gloss && Help.GLOSSARY[c.gloss] ? tpl(" <button class='gloss-q' data-gloss='{g}' aria-label='Что это: {t}'>?</button>", { g: c.gloss, t: Help.GLOSSARY[c.gloss][0] }) : "",
-    act: c.act ? tpl("<button class='btn sm' data-iact='{a}'>{l}</button>", { a: c.act, l: c.actLabel || "Открыть" }) : "" });
-}
-// res — результат BudgetInsights.personal / together; opts.after — html под «Шагом вперёд»
-function sandwichHtml(res, opts) {
-  opts = opts || {};
-  var html = tpl("<div class='section'><h2>Что получилось</h2><div class='grid2'>{!c}</div></div>", {
-    c: res.good.length ? res.good.map(function (c) { return insightCard(c, "good"); }).join("") : res.neutral ? insightCard(res.neutral, "") : "<p class='muted'>Пока мало данных — появится после первых сверок.</p>" });
-  if (res.improve.length) html += tpl("<div class='section'><h2>Что можно улучшить</h2><div class='grid2'>{!c}</div></div>", { c: res.improve.map(function (c) { return insightCard(c, "improve"); }).join("") });
-  if (res.next) html += tpl("<div class='section'><h2>Шаг вперёд</h2><div class='card insight next'><div class='ic' aria-hidden='true'>→</div><div><p style='margin:0'>{n}</p></div></div>{!after}</div>", { n: res.next, after: opts.after || "" });
-  else if (opts.after) html += tpl("<div class='section'>{!after}</div>", { after: opts.after });
-  if (res.info.length) html += tpl("<details class='section sh-more'><summary><h2>Для справки</h2><span class='small muted'>{n} {w}</span></summary><div class='grid2'>{!c}</div></details>", {
-    n: res.info.length, w: res.info.length === 1 ? "наблюдение" : res.info.length < 5 ? "наблюдения" : "наблюдений", c: res.info.map(function (c) { return insightCard(c, ""); }).join("") });
-  return html;
-}
+// ---------- кнопки в выводах «Наших итогов» ----------
 function bindInsights(rootEl) {
   rootEl.querySelectorAll("[data-gloss]").forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); Help.explain(b.dataset.gloss); }; });
   rootEl.querySelectorAll("[data-iact]").forEach(function (b) {

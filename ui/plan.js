@@ -893,9 +893,9 @@
     var ro = RO(), all = [];
     years().forEach(function (yy) { ((state.years[yy] || {}).log || []).forEach(function (e) { all.push({ y: yy, e: e }); }); });
     all.sort(function (a, b) { return a.e.date < b.e.date ? 1 : a.e.date > b.e.date ? -1 : (b.e.ts || 0) - (a.e.ts || 0); });
-    var html = "<div class='page-head'><div><h1>История записей</h1><div class='sub'>Траты и доходы, внесённые через «+», «Внести» и в сверке. Правки прямо в таблице План сюда не попадают. История общих трат — в «Мы», история трат в наличке — в «Наличке».</div></div></div>";
+    var html = "<div class='page-head'><div><h1>История записей</h1><div class='sub'>Всё, что внесено через «+» и в сверке. Нажми на запись, чтобы изменить её.</div></div></div>";
     if (!all.length) {
-      $main.innerHTML = html + "<div class='card'><p class='empty flush'>Пока пусто. Здесь появится всё, что ты вносишь через «+» и «Внести», — с датой, и любую запись можно будет изменить или убрать. Предыдущие записи отражены в суммах Плана: поправить их можно в таблице.</p></div>";
+      $main.innerHTML = html + "<p class='empty'>Пока пусто. Первая запись через «+» появится здесь.</p>";
       return;
     }
     var today = E.todayISO(), lastD = null;
@@ -940,20 +940,20 @@
     var html = tpl("<div class='page-head'><div><h1>Регулярные траты</h1><div class='sub'>То, что повторяется: аренда, подписки, телефон, зарплата. Задаёшь один раз — сумма сама встаёт в нужные недели. Нажми на строку, чтобы поменять сумму или срок.</div></div>{!chips}</div>", { chips: yearChips(y, false) });
     var cands = ro ? [] : repeatsFor(y);
     var mText = function (c) { return c.toM === 11 ? (c.fromM === 0 ? "весь год" : "с " + E.MONTHS_GEN[c.fromM] + " до конца года") : E.MONTHS_SHORT[c.fromM] + "–" + E.MONTHS_SHORT[c.toM]; };
-    if (cands.length) html += tpl("<div class='card repeat-card'><button type='button' class='rp-x' id='rpNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>Нашла {n} {w}, но вписаны вручную</h2>", { n: cands.length, w: plural(cands.length, "трату, которая повторяется", "траты, которые повторяются", "трат, которые повторяются") }) +
-      "<p class='small muted' style='margin-top:-4px'>Одна и та же сумма в одни и те же недели, месяц за месяцем. Если сделать их регулярными, менять сумму придётся в одном месте, и в план следующего года они перенесутся сами. " +
-      "<b>Цифры в плане не изменятся:</b> перед сохранением проверяю каждую клетку года, а записи с заметками оставляю как есть.</p><ul class='repeat-list'>" +
+    if (cands.length) html += tpl("<div class='card repeat-card'><button type='button' class='rp-x' id='rpNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>{n} {w} вручную</h2>", { n: cands.length, w: plural(cands.length, "повторяющаяся трата вписана", "повторяющиеся траты вписаны", "повторяющихся трат вписаны") }) +
+      "<p class='small muted rp-sub'>Сделай их регулярными, и менять сумму нужно будет в одном месте. Цифры в плане не изменятся.</p><ul class='repeat-list rp-page" + (cands.length > 5 && !ui.rpAll ? " cut" : "") + "'>" +
       cands.map(function (c, i) {
         var cat = state.categories.find(function (x) { return x.id === c.catId; }) || { name: c.catId, currency: "EUR" };
-        return tpl("<li><label><input type='checkbox' checked data-rp='{i}'><span class='name'>{n}</span><span class='muted small'>{wk} · {m}</span><span class='val {c}'>{v}</span></label><button type='button' class='rp-x sm' data-rpno='{i}' aria-label='Не предлагать эту'>×</button></li>", {
+        return tpl("<li><label><input type='checkbox' checked data-rp='{i}'><span class='name'>{n}</span><span class='muted small'>{wk}, {m}</span><span class='val {c}'>{v}</span></label><button type='button' class='rp-x sm' data-rpno='{i}' aria-label='Не предлагать эту'>×</button></li>", {
           i: i, n: cat.name, wk: ruleWeeksText(c.weeks), m: mText(c), c: tone(c.cents), v: E.fmt(c.cents, { cur: cur(cat) }) });
-      }).join("") + "</ul><div class='row' style='margin-top:12px'><button class='btn primary' id='rpGo'>Сделать регулярными</button><button class='btn ghost' id='rpBackup'>Сначала скачать бэкап</button><button class='btn ghost' id='rpNo2'>Не предлагать</button></div></div>";
+      }).join("") + "</ul>" + (cands.length > 5 && !ui.rpAll ? tpl("<button type='button' class='an-lk rp-all' id='rpAll'>Показать все {n}</button>", { n: cands.length }) : "") +
+      tpl("<div class='row rp-acts'><button class='btn primary' id='rpGo'>Сделать регулярными: {n}</button></div></div>", { n: cands.length });
     // по категориям, периоды по порядку
     var byCat = {};
     yr.recurring.forEach(function (ru) { (byCat[ru.catId] = byCat[ru.catId] || []).push(ru); });
     var catList = cats().filter(function (c) { return byCat[c.id]; });
     Object.keys(byCat).forEach(function (id) { if (!catList.some(function (c) { return c.id === id; })) catList.push({ id: id, name: id, currency: "EUR", block: "" }); });
-    if (!ro) html += "<div class='row rg-top'><button class='btn primary' id='rgAdd'>+ Регулярная трата или доход</button></div>";
+    if (!ro) html += tpl("<div class='row rg-top'><button class='btn{c}' id='rgAdd'>Добавить новую регулярную</button></div>", { c: cands.length ? "" : " primary" });
     var lastBlock = null;
     html += catList.length ? catList.map(function (c) {
       var list = byCat[c.id].slice().sort(function (a, b) { return (a.from || "") < (b.from || "") ? -1 : 1; });
@@ -974,9 +974,11 @@
     bindYearChips(function (yy) { ui.recYear = yy; render(); });
     if (ro) return;
     if (cands.length) {
-      $main.querySelector("#rpBackup").onclick = Settings.backupDownload;
+      // на кнопке — сколько отмечено
+      $main.querySelectorAll("[data-rp]").forEach(function (b) { b.onchange = function () { $main.querySelector("#rpGo").textContent = "Сделать регулярными: " + $main.querySelectorAll("[data-rp]:checked").length; }; });
       var noAll = function () { repeatsNo(y, cands); changed(); toast("Больше не предлагаю — в плане ничего не поменялось"); };
-      $main.querySelector("#rpNo").onclick = noAll; $main.querySelector("#rpNo2").onclick = noAll;
+      $main.querySelector("#rpNo").onclick = noAll;
+      var ra = $main.querySelector("#rpAll"); if (ra) ra.onclick = function () { ui.rpAll = true; $main.querySelector(".repeat-list").classList.remove("cut"); ra.remove(); };
       $main.querySelectorAll("[data-rpno]").forEach(function (b) { b.onclick = function () { repeatsNo(y, [cands[Number(b.dataset.rpno)]]); changed(); }; });
       $main.querySelector("#rpGo").onclick = function () {
         var picked = cands.filter(function (_, i) { return $main.querySelector("[data-rp='" + i + "']").checked; });

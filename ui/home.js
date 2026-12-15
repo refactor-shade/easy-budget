@@ -256,14 +256,9 @@
     $main.querySelectorAll("[data-hw]").forEach(function (b) { b.onclick = function () { ui.homeWeekOff = (ui.homeWeekOff || 0) + Number(b.dataset.hw); ui.homeWeekOpen = false; render(); }; });
     var hm = $main.querySelector("#hwMore"); if (hm) hm.onclick = function () { ui.homeWeekOpen = true; render(); };
     function monthModal() {
-      var nb = ms.numbers, mn = E.MONTHS[due.month];
-      var li = function (z, mk, h, p) { return tpl("<li class='{z}'><span class='mk' aria-hidden='true'>{mk}</span><span><b>{h}</b>{p}</span></li>", { z: z, mk: mk, h: h, p: p ? " " + p : "" }); };
-      modal(tpl("<div class='m-body month-sum'><h2>Итог месяца: {mn}</h2>{!plan}<div class='ms-nums'><div><span class='muted small'>доходы</span><b class='pos'>{inc}</b></div><div><span class='muted small'>расходы</span><b>{tot}</b></div>" +
-        "<div><span class='muted small'>осталось</span><b>{!net}</b></div><div><span class='muted small'>капитал</span><b>{!cap}</b></div></div><ul>{!items}</ul></div>" +
-        "<div class='m-foot'><a class='btn ghost' href='#insights'>Все выводы</a><button class='btn primary' data-act='seen'>Прочитано</button></div>", {
-          mn: mn, plan: due.recon ? "" : "<p class='small muted' style='margin:0'>Без сверки в конце месяца — цифры по плану.</p>",
-          inc: eur(rnd(nb.income), { dec: 0 }), tot: eur(rnd(nb.total), { dec: 0 }), net: trendHtml(nb.net), cap: nb.dcap === null ? "—" : trendHtml(nb.dcap),
-          items: ms.good.map(function (c) { return li("good", "✓", c.h, c.p); }).join("") + ms.improve.map(function (c) { return li("improve", "↗", c.h, c.p); }).join("") + (ms.next ? li("next", "→", ms.next, "") : "") }), function (m) {
+      modal(tpl("<div class='m-body month-sum'><h2>Итоги {mn}</h2>{!b}</div><div class='m-foot'><a class='btn ghost' href='#insights'>Все итоги</a><button class='btn primary' data-act='seen'>Прочитано</button></div>", {
+        mn: E.MONTHS_GEN[due.month], b: MonthSum.html(due.year, due.month) }), function (m) {
+        MonthSum.bind(m, due.year);
         m.querySelector("[data-act=seen]").onclick = function () { state.settings.monthSeen = due.key; closeModal(); changed(); };
       });
     }

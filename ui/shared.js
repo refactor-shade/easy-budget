@@ -306,23 +306,22 @@
     var tcr = tologCatRows(ty, tm), catRows = tcr.rows, rr = tcr.rr, msh = tcr.msh;
     // v4: как остальные экраны — главы с коротким лидом и одним белым листом; переключатель месяца — внутри своей главы
     var iss = usPlanIssueParts();
-    var html = tpl("<div class='tl-head'><h1>Общие траты в личном плане</h1><p class='an-lead'>{t}</p>{!list}</div>", {
-      t: iss.n > 1 ? "Стоит проверить " + iss.n + ":" : iss.n ? "Стоит проверить:" : "Всё заметное из общих уже в личном плане. Ниже — как общие траты соотносятся с планом по месяцам.",
-      list: iss.n ? "<ul class='tl-iss'>" + iss.parts.map(function (p) { return tpl("<li><button type='button' class='linkish tl-go' data-tlgo='{a}'>{t}</button></li>", p); }).join("") + "</ul>" : "" });
+    var html = tpl("<div class='tl-head'><h1>Общие траты в личном плане</h1><p class='an-lead'>{t}</p></div>", {
+      t: iss.n ? "Здесь твоя доля общих трат рядом с твоим планом." : "Всё заметное из общих уже в личном плане." });
     var monthNav = tpl("<div class='tl-month'><button type='button' class='round-btn' data-tm='-1' aria-label='Предыдущий месяц'>‹</button><b>{m} {y}</b><button type='button' class='round-btn' data-tm='1' aria-label='Следующий месяц'>›</button></div>", { m: E.MONTHS[tm][0].toUpperCase() + E.MONTHS[tm].slice(1), y: ty });
     function row(x) {
       var e = x.e;
-      return tpl("<li class='lg' data-id='{id}'><div class='lg-main'><b>{desc}</b><span class='small muted'>{date} · {cat} · всего {cost}{maybe}</span></div><div class='lg-val'>{share}<span class='small muted'>твоя доля</span></div>" +
-        "<div class='lg-act'><select data-lc aria-label='Категория личного плана'><option value=''>категория…</option>{!opts}</select>" +
-        "<button class='btn sm primary' data-la='add'>Внести</button><button class='btn sm' data-la='had'>Уже есть</button><button class='btn sm ghost' data-la='skip'>Не нужно</button></div></li>", {
-          id: e.id, desc: e.desc, date: e.date.slice(8, 10) + "." + e.date.slice(5, 7), cat: x.sharedCat, cost: E.fmt(e.cost, { cur: e.currency === "EUR" ? "€" : e.currency, dec: 0 }),
-          maybe: x.maybe ? " · в плане уже есть " + E.eur(-x.maybe.cents, { dec: 0 }) + " в " + shortWeek(x.year, x.maybe.week) : "", share: E.eur(x.share),
-          opts: catOptions(x.catId, function (c) { return c.block !== "income" && c.block !== "savings"; }) });
+      return tpl("<li class='lg' data-id='{id}'><div class='lg-main'><b>{desc}</b><span class='small muted'>{date}, всего {cost}{maybe}</span></div><div class='lg-val'>{share}</div>" +
+        "<div class='lg-act lg-one'><select data-lc aria-label='Категория личного плана'>{!opts}</select>" +
+        "<button class='btn sm primary' data-la='add'>Внести</button><button class='btn sm' data-la='had'>Уже есть</button><button class='it-x' data-la='skip' aria-label='Не нужно' title='Не нужно'>×</button></div></li>", {
+          id: e.id, desc: e.desc, date: e.date.slice(8, 10) + "." + e.date.slice(5, 7), cost: E.fmt(e.cost, { cur: e.currency === "EUR" ? "€" : e.currency, dec: 0 }),
+          maybe: x.maybe ? ", в плане уже есть " + E.eur(-x.maybe.cents, { dec: 0 }) + " в " + shortWeek(x.year, x.maybe.week) : "", share: E.eur(x.share),
+          opts: catOptions(x.catId || otherCat(), function (c) { return c.block !== "income" && c.block !== "savings"; }) });
     }
     html += fxMissingHtml();
     var uc = utilitiesCard(), B = { fresh: "", gaps: "", maybe: "", cats: "", util: "" };
     var funOver = !!rr && catRows.some(function (x) { return !x.skip && x.pids.length && x.share - x.plan >= 500; });
-    if (fresh.length) B.fresh = tpl("<section class='an-ch' id='tlc-fresh'><h2 class='an-chh'>Нет в плане · {n}</h2><p class='an-lead'>За все месяцы. Выбери категорию и нажми «Внести» — или «Уже есть».</p><div class='an-sh'><ul class='lg-list'>{!li}</ul></div></section>", { n: fresh.length, li: fresh.map(row).join("") });
+    if (fresh.length) B.fresh = tpl("<section class='an-ch' id='tlc-fresh'><h2 class='an-chh'>Нет в плане</h2><p class='an-lead'>{n} {w}, суммы — твоя доля. Внеси в план или отметь, что уже есть.</p><div class='an-sh'><ul class='lg-list'>{!li}</ul></div></section>", { n: fresh.length, w: plural(fresh.length, "трата", "траты", "трат"), li: fresh.map(row).join("") });
     if (gaps.length) B.gaps = tpl("<section class='an-ch' id='tlc-gaps'><h2 class='an-chh'>Выше плана</h2><p class='an-lead'>Кафе, рестораны и такси из общих считаются в развлечениях.</p><div class='an-sh'><ul class='lg-list'>{!li}</ul></div></section>", { li: gaps.map(function (g) {
       var to = (set.coverage || {})[g.kind] && set.coverage[g.kind][0];
       return tpl("<li class='lg' data-gap='{key}'><div class='lg-main'><b>{what} · {m} {y}</b><span class='small muted'>{sub}: общие {sh} (твоя доля) при личном плане {pl}</span></div>" +
@@ -341,7 +340,7 @@
         none: none ? " none" : "", i: i, c: x.c, badge: badge, share: E.eur(rnd(x.share), { dec: 0 }),
         sub: x.sub ? tpl(" <span class='small muted' style='font-weight:400'>· {s}</span>", { s: x.sub }) : "",
         track: x.plan ? tpl("<div class='tl-track'><i style='width:{w}%'></i></div>", { w: Math.min(100, Math.round(x.share / x.plan * 100)) }) : "",
-        line: x.plan ? " из плана " + E.eur(rnd(x.plan), { dec: 0 }) + " · " + pnames(x.pids) : x.pids.length ? " · в " + pnames(x.pids) + " на этот месяц 0 €" : " · строка плана не выбрана" });
+        line: x.plan ? " из плана " + E.eur(rnd(x.plan), { dec: 0 }) + " · " + pnames(x.pids) : x.pids.length ? " · в " + pnames(x.pids) + " на этот месяц 0 €" : ", строка плана не выбрана" });
     }).join("") : "<p class='an-note'>В этом месяце заметных общих трат пока нет.</p>" });
     B.util = uc.html; uc.html = "";
     // сначала то, что требует действия, потом спокойные блоки
@@ -350,7 +349,6 @@
     html += uc.html;
     $main.innerHTML = html;
     uc.bind(); bindFxMissing();
-    $main.querySelectorAll("[data-tlgo]").forEach(function (b) { b.onclick = function () { var t = document.getElementById(b.dataset.tlgo); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
     $main.querySelectorAll("[data-tlrow]").forEach(function (b) { b.onclick = function () { tlRowSheet(catRows[Number(b.dataset.tlrow)], ty, tm, rr); }; });
     $main.querySelectorAll("[data-tm]").forEach(function (b) { b.onclick = function () { var v = (ui.tologM !== undefined ? ui.tologM : tologDefM()) + Number(b.dataset.tm); ui.tologM = Math.max(0, Math.min(11, v)); render(); }; });
     $main.querySelector("#lgSince").onchange = function (e) { set.sharedLogSince = e.target.value; changed(); };
@@ -361,9 +359,8 @@
         b.onclick = function () {
           var a = b.dataset.la;
           if (a === "add") {
-            var cat = li.querySelector("[data-lc]").value;
-            if (!cat) { toast("Выбери категорию"); li.querySelector("[data-lc]").focus(); return; }
-            if (x.sharedCat !== "Прочее") set.sharedMap[x.sharedCat] = cat;
+            var cat = li.querySelector("[data-lc]").value, isOther = cat === otherCat(); cat = ensureCat(cat);
+            if (!isOther && x.sharedCat !== "Прочее") set.sharedMap[x.sharedCat] = cat;
             var planned = monthPlan(x.year, cat, x.week);
             var finish = function (how) {
               if (how === "replace") replaceWithFact(x.year, cat, x.week, x.share, x.e.desc);
@@ -428,7 +425,7 @@
       var t = 0, cells = ms.byCat[c].map(function (v, i) { t += v; colTot[i] += v; return td(Math.abs(v) >= 50 ? E.fmt(rnd(v)) : ""); }).join("");
       rows += tpl("<tr><td>{n}</td>{!cells}<td class='n'><b>{t}</b></td></tr>", { n: catLabel(c), cells: cells, t: E.fmt(rnd(t)) });
     });
-    out.share = tpl("<details class='an-lr'><summary><span class='an-lrt'><b>Таблица по месяцам</b><small>твоя доля, € · {y}</small></span><span class='an-car' aria-hidden='true'>▾</span></summary><div class='tbl-wrap tbl-scroll'><table class='t'><thead><tr><th>Категория</th>{!ths}<th class='n'>Год</th></tr></thead><tbody>{!rows}<tr class='total'><td>Итого</td>{!tot}<td class='n'>{t}</td></tr></tbody></table></div></details>", {
+    out.share = tpl("<details class='an-lr'><summary><span class='an-lrt'><b>Твоя доля по месяцам</b><small>таблица за {y} год</small></span><span class='an-car' aria-hidden='true'>▾</span></summary><div class='tbl-wrap tbl-scroll'><table class='t'><thead><tr><th>Категория</th>{!ths}<th class='n'>Год</th></tr></thead><tbody>{!rows}<tr class='total'><td>Итого</td>{!tot}<td class='n'>{t}</td></tr></tbody></table></div></details>", {
       y: y, ths: ths, rows: rows, tot: colTot.map(function (v) { return td(E.fmt(rnd(v))); }).join(""), t: E.fmt(rnd(colTot.reduce(function (a, b) { return a + b; }, 0))) });
     return out;
   }
@@ -490,7 +487,7 @@
     html += fxMissingHtml();
     var months = nowM + 1;
     // v4: «Наши итоги» по макету UsTotalsV4 — главы-вопросы, в каждой один белый лист, без чипов-навигации
-    var V = window.AnV4, fit = V.fit(), AW = fit.AW, AK = fit.AK, f1 = V.f1, prevY = String(Number(y) - 1), today = E.todayISO(), curY = today.slice(0, 4) === y;
+    var V = window.AnV4, fit = V.fit(6), AW = fit.AW, AK = fit.AK, f1 = V.f1, prevY = String(Number(y) - 1), today = E.todayISO(), curY = today.slice(0, 4) === y;
     var spendEx = sh ? sh.expenses.filter(function (e) { return e.kind === "expense" || e.kind === "batch"; }) : [];
     var toE = function (e) { return S.toEur(e.cost, e.currency, e.date, state.settings); };
     var catKey = function (e) { return e.kind === "batch" && !e.cat ? "Сводные суммы" : S.catOf(e, sh.learned); };
@@ -521,17 +518,15 @@
       var fact = pts.filter(function (p) { return p.i <= lastF; }), plan = pts.filter(function (p) { return p.i >= Math.max(0, lastF); }), g = "";
       if (fact.length > 1) g += "<polygon points='" + f1(X(fact[0].i)) + ",118 " + fact.map(P).join(" ") + " " + f1(X(lastF)) + ",118' class='an-area'/><polyline points='" + fact.map(P).join(" ") + "' class='an-line'/>"; // esc-ok: SVG из чисел
       if (plan.length > 1) g += "<polyline points='" + plan.map(P).join(" ") + "' class='an-line plan'/>"; // esc-ok: SVG из чисел
-      dips.forEach(function (k) { g += "<circle cx='" + f1(X(k)) + "' cy='" + f1(Y(capArr[k])) + "' r='4' class='an-dip'/>"; }); // esc-ok: SVG из чисел
-      rises.forEach(function (k) { g += "<circle cx='" + f1(X(k)) + "' cy='" + f1(Y(capArr[k])) + "' r='4' class='an-rise'/>"; }); // esc-ok: SVG из чисел
-      g += V.axT(X(pts[0].i), Y(pts[0].v) - 9, V.kLbl(pts[0].v), "start");
+      g += V.axT(X(pts[0].i) - 8, Y(pts[0].v) - 12, V.kLbl(pts[0].v), "start");
       if (lastF >= 0) g += "<circle cx='" + f1(X(lastF)) + "' cy='" + f1(Y(capArr[lastF])) + "' r='4' class='an-now'/>" + V.axT(X(lastF), Y(capArr[lastF]) - 10, V.kLbl(capArr[lastF]), lastF > 9 ? "end" : "middle", true); // esc-ok: SVG из чисел, axT экранирует
       for (var k = 0; k < 12; k++) g += V.axT(X(k), 136, E.MONTHS[k].charAt(0), "middle"); // esc-ok: axT экранирует
-      pts.forEach(function (p) { g += "<g class='an-pt'><title>" + esc(V.capF(E.MONTHS[p.i]) + ": " + (both ? "капитал вместе " : "капитал ") + eur(rnd(p.v)) + (p.i > lastF ? " по плану" : "")) + "</title><circle cx='" + f1(X(p.i)) + "' cy='" + f1(Y(p.v)) + "' r='3' fill='transparent'/></g>"; }); // esc-ok: SVG из чисел и esc()
+      pts.forEach(function (p) { g += "<g class='an-pt'><title>" + esc(V.capF(E.MONTHS[p.i]) + ": " + (both ? "капитал вместе " : "капитал ") + (p.i > lastF ? "будет " : "") + eur(rnd(p.v))) + "</title><circle cx='" + f1(X(p.i)) + "' cy='" + f1(Y(p.v)) + "' r='3' fill='transparent'/></g>"; }); // esc-ok: SVG из чисел и esc()
       return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Капитал по месяцам'>" + g + "</svg>"; // esc-ok: SVG собран выше
     }
     var inc = tot("income"), out = tot("total"), savedT = inc - out;
     var sharedY = 0; spendEx.forEach(function (e) { if (e.date.slice(0, 4) === y) sharedY += toE(e); });
-    var capNoteTxt = (rises.length ? "Сильнее всего рос в " + V.andList(rises.map(V.MPREP)) + ". " : "") + (dips.length ? "Проседал в " + V.andList(dips.map(V.MPREP)) + ". " : "") + (curY && lastF >= 0 && lastF < 11 ? V.capF(E.MONTHS[lastF + 1]) + (lastF + 1 < 11 ? " — декабрь" : "") + " по плану." : "");
+    var capNoteTxt = (rises.length ? "Сильнее всего рос в " + V.andList(rises.map(V.MPREP)) + ". " : "") + (dips.length ? "Проседал в " + V.andList(dips.map(V.MPREP)) + ". " : "");
     var b1 = tpl("<small class='muted'>{t}</small>{!sum}<p class='small muted ut-when'>на {w}{n}</p>{!bar}", {
       t: both ? "Капитал вместе" : "Капитал", sum: capMe === null ? "—" : big(rnd(capAll)), w: capWhen, n: capNote,
       bar: both ? tpl("<div class='ut-bar'><i style='width:{a}%'></i><i style='width:{b}%'></i></div><div class='ut-leg'><span><b class='d1'>●</b> {me} {cm}</span><span><b class='d2'>●</b> {p} {cp}</span></div>", {
@@ -542,7 +537,7 @@
       "<div><small>Отложили</small><b class='num'>{sv}</b><small>{svp}</small></div>{!sh}</div>", {
         d: both ? "Доходы вдвоём" : "Доходы", r: both ? "Расходы вдвоём" : "Расходы", inc: eur(rnd(inc)), out: eur(rnd(out)), sv: eur(rnd(savedT)), svp: inc > 0 ? Math.round(savedT / inc * 100) + "% дохода" : "",
         sh: hasY ? tpl("<div><small>Общие траты</small><b class='num'>{v}</b><small>{s}</small></div>", { v: eur(rnd(sharedY)), s: both && out > 0 ? Math.round(sharedY / out * 100) + "% всех расходов" : "обе доли целиком" }) : "" });
-    var lead1 = capMe === null ? "" : (both ? "Капитал вместе " : "Капитал ") + (curY ? (dcap >= 0 ? "к концу года вырастет на " : "к концу года уменьшится на ") : (dcap >= 0 ? "за год вырос на " : "за год уменьшился на ")) + eur(rnd(Math.abs(dcap))) + (curY ? ", если всё пойдёт по плану." : ".");
+    var lead1 = capMe === null ? "" : (both ? "Капитал вместе " : "Капитал ") + (curY ? (dcap >= 0 ? "к концу года вырастет на " : "к концу года уменьшится на ") : (dcap >= 0 ? "за год вырос на " : "за год уменьшился на ")) + eur(rnd(Math.abs(dcap))) + ".";
     var out1 = chap("vm", "Сколько у нас вместе?", lead1, b1);
 
     // ---- 2. сколько тратим вдвоём (общие траты по месяцам) ----
@@ -564,45 +559,40 @@
     }
     var dPct = medP && medY ? Math.round((medY / medP - 1) * 100) : 0;
     var lead2 = !full.length ? "" : "Обычно около " + eur(rnd(medY)) + " в месяц" + (Math.abs(dPct) >= 5 ? ", на " + Math.abs(dPct) + "% " + (dPct > 0 ? "больше" : "меньше") + ", чем в " + prevY : "") + "." + (peak >= 0 ? " Дорогим вышел " + E.MONTHS[peak] + "." : "");
-    var note2 = (medP ? "Пунктир — обычный месяц " + prevY + ", около " + eur(rnd(medP)) + ". " : "") + (curY ? V.capF(E.MONTHS[nowIdx]) + " ещё идёт." : "");
+    var note2 = (medP ? "Пунктир — обычный месяц " + prevY + ", около " + eur(rnd(medP)) + ". " : "");
     var b2 = !hasY ? "" : "<h3>Общие траты по месяцам</h3>" + spendBars() + (note2 ? tpl("<p class='an-note'>{t}</p>", { t: note2 }) : ""); // esc-ok: SVG из чисел
     if (b2 && both) {
-      // как семья: общие целиком + личное на жизнь сверх своей доли в общих, в среднем за закончившиеся месяцы
+      // как семья: общие целиком + остальные расходы каждой сверх своей доли в общих, в среднем за закончившиеся месяцы
       var fm = Math.max(1, Math.min(12, nowIdx)), shT = 0, shMe = 0;
       spendEx.forEach(function (e) { if (e.date.slice(0, 4) !== y || Number(e.date.slice(5, 7)) > fm) return; shT += toE(e); shMe += S.toEur(e.share, e.currency, e.date, state.settings); });
-      var liv = function (src) { var t = 0; for (var m = 0; m < fm; m++) t += src.months[m].living || 0; return t / fm; };
+      var liv = function (src) { var t = 0; for (var m = 0; m < fm; m++) t += src.months[m].total || 0; return t / fm; };
       var oMe = liv(mine) - shMe / fm, oTh = liv(theirs) - (shT - shMe) / fm;
       var kv = function (l, v, c) { return tpl("<div class='kv{c}'><span>{l}</span><b class='num'>{v}</b></div>", { c: c ? " " + c : "", l: l, v: eur(rnd(v)) }); };
-      b2 += tpl("<details class='an-lr'><summary><span class='an-lrt'><b>Как семья, в месяц</b><small>общие целиком и личное сверх своей доли · {p}</small></span><span class='an-car' aria-hidden='true'>▾</span></summary>{!rows}</details>", {
-        p: fm === 12 ? "весь год" : "янв–" + E.MONTHS_SHORT[fm - 1], rows: kv("Общие траты", shT / fm) + kv(meName + " сверх общих", oMe) + kv(pName + " сверх общих", oTh) + kv("Итого как семья", shT / fm + oMe + oTh, "ut-total") });
+      b2 += tpl("<details class='an-lr'><summary><span class='an-lrt'><b>Все расходы на двоих</b><small>общие и личные, в среднем в месяц</small></span><span class='an-car' aria-hidden='true'>▾</span></summary>{!rows}</details>", {
+        rows: kv("Общие траты", shT / fm) + kv("Личные: " + meName, oMe) + kv("Личные: " + pName, oTh) + kv("Всего", shT / fm + oMe + oTh, "ut-total") });
     }
     var out2 = chap("sp", "Сколько тратим вдвоём?", lead2, b2);
 
     // ---- 3. на что уходят общие деньги ----
     var per = ui.usCatPer === "month" ? "month" : "year", cm = curY ? nowIdx : 11, md = today.slice(5);
     var inPer = function (d, yy) { if (d.slice(0, 4) !== yy) return false; if (per === "month") return Number(d.slice(5, 7)) - 1 === cm; return !curY || d.slice(5) <= md; };
-    var byCat = {}, prevCat = {}, catTot = 0;
-    spendEx.forEach(function (e) { var v; if (inPer(e.date, y)) { v = toE(e); byCat[catKey(e)] = (byCat[catKey(e)] || 0) + v; catTot += v; } else if (inPer(e.date, prevY)) prevCat[catKey(e)] = (prevCat[catKey(e)] || 0) + toE(e); });
+    var byCat = {}, prevCat = {}, byShare = {}, catTot = 0;
+    spendEx.forEach(function (e) { var v; if (inPer(e.date, y)) { v = toE(e); byShare[catKey(e)] = (byShare[catKey(e)] || 0) + S.toEur(e.share, e.currency, e.date, state.settings); byCat[catKey(e)] = (byCat[catKey(e)] || 0) + v; catTot += v; } else if (inPer(e.date, prevY)) prevCat[catKey(e)] = (prevCat[catKey(e)] || 0) + toE(e); });
     var cats2 = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }), mxC = byCat[cats2[0]] || 1;
     var trOf = function (c) { var v = byCat[c], pv = prevCat[c]; return pv ? (v > pv * 1.15 ? "↑" : v < pv * 0.85 ? "↓" : "") : ""; };
     var cRow = function (c) {
       var tr = trOf(c);
-      return tpl("<div class='uc-row'><span class='uc-n'>{!ic}<span>{n}</span></span><span class='uc-v'>{v}</span><span class='uc-tr {c}'>{tr}<span class='vh'>{srt}</span></span><span class='uc-track'><i style='width:{w}%'></i></span></div>", {
-        ic: catIcon(c), n: catLabel(c), v: eur(rnd(byCat[c])), c: tr === "↑" ? "up" : tr ? "down" : "", tr: tr, w: Math.max(3, Math.round(byCat[c] / mxC * 100)), srt: tr ? (tr === "↑" ? " больше, чем в " : " меньше, чем в ") + prevY : "" });
+      return tpl("<div class='uc-row'><span class='uc-n'>{!ic}<span>{n}<small>{sb}</small></span></span><span class='uc-v'>{v}</span><span class='uc-track'><i style='width:{w}%'></i></span></div>", {
+        ic: catIcon(c), n: catLabel(c), sb: "твоя доля " + eur(rnd(byShare[c] || 0)) + (tr ? (tr === "↑" ? ", больше, чем в " : ", меньше, чем в ") + prevY : ""), v: eur(rnd(byCat[c])), w: Math.max(3, Math.round(byCat[c] / mxC * 100)) });
     };
     var ups = cats2.slice(0, 6).filter(function (c) { return trOf(c) === "↑"; }).map(function (c) { return catLabel(c).toLowerCase(); });
     var lead3 = cats2.length ? "Больше всего — на " + catLabel(cats2[0]).toLowerCase() + "." + (ups.length ? " Больше, чем в " + prevY + ": " + V.andList(ups) + "." : "") : "";
     var b3 = "";
     if (hasY) {
-      b3 = tpl("<div class='ut-hh'><h3>По категориям</h3><span class='an-seg'><button type='button' data-ucp='month' class='{a}'>Месяц</button><button type='button' data-ucp='year' class='{b}'>Год</button></span></div><p class='an-note an-note0'>{p} · всего {t} · обе доли</p>", {
+      b3 = tpl("<div class='ut-hh'><h3>По категориям</h3><span class='an-seg'><button type='button' data-ucp='month' class='{a}'>Месяц</button><button type='button' data-ucp='year' class='{b}'>Год</button></span></div><p class='an-note an-note0'>{p}, всего {t}</p>", {
         a: per === "month" ? "on" : "", b: per === "year" ? "on" : "", p: per === "month" ? V.capF(E.MONTHS[cm]) + (curY ? ", пока идёт" : "") : (curY ? "С начала года" : "За " + y), t: eur(rnd(catTot)) });
       b3 += cats2.length ? "<div class='ut-cats'>" + cats2.slice(0, 6).map(cRow).join("") + "</div>" + (cats2.length > 6 ? tpl("<details class='ut-more'><summary>Ещё {n}</summary><div class='ut-cats'>{!r}</div></details>", { n: cats2.length - 6 + " " + plural(cats2.length - 6, "категория", "категории", "категорий"), r: cats2.slice(6).map(cRow).join("") }) : "") : "<p class='muted'>За этот период общих трат нет.</p>"; // esc-ok: строки собраны через tpl()
-      // твоя доля по категориям — за тот же период, одной строкой; таблица по месяцам — свёрнута
-      var shc = sharedForCalc(), byShare = {};
-      (shc.expenses || []).forEach(function (e) { if (e.kind === "settlement" || e.kind === "refund" || !inPer(String(e.date), y)) return; var c = e.kind === "batch" && !e.cat ? "Сводные суммы" : S.catOf(e, shc.learned); byShare[c] = (byShare[c] || 0) + S.toEur(e.share, e.currency, e.date, state.settings); });
-      var shr = Object.keys(byShare).filter(function (c) { return byShare[c] >= 100; }).sort(function (a, b) { return byShare[b] - byShare[a]; });
-      var tb = usTables(y);
-      b3 += hr + tpl("<h3>Твоя доля по категориям</h3><p class='an-note an-note0'>то, что из общих трат приходится на тебя</p>{!rows}{!tbl}", { tbl: tb.share, rows: shr.length ? shr.slice(0, 5).map(function (c) { return tpl("<div class='kv'><span>{n}</span><b class='num'>{v}</b></div>", { n: catLabel(c), v: eur(rnd(byShare[c])) }); }).join("") : "<p class='an-note'>За этот период твоей доли нет.</p>" });
+      b3 += usTables(y).share; // esc-ok: таблица собрана через tpl()
     }
     var out3 = chap("na", "На что уходят общие деньги?", lead3, b3);
 
@@ -626,30 +616,20 @@
     }
 
     // «Общие траты есть в плане?» здесь не повторяем — это экран «Общие траты в личном плане»
-    var out5 = "";
 
     // ---- 6. выводы про нас: по одному — что получилось, что улучшить, шаг ----
     var out6 = "";
     if (sh) {
       var tres = window.BudgetInsights.together(sh.expenses, { today: today, learned: sh.learned, partnerName: pName, toLog: toLogCount(), toEur: toE });
-      if (both) {
-        var cc = { h: "Капитал вместе за " + y + ": " + eur(rnd(dcap), { plus: true }), p: meName + " " + eur(rnd(mine.total.dcap || 0), { plus: true }) + ", " + pName + " " + eur(rnd(theirs.total.dcap || 0), { plus: true }) };
-        if (dcap >= 0) tres.good = [cc].concat(tres.good); else tres.improve = [cc].concat(tres.improve);
-      }
       // без повторов: долг, траты в месяц, кто платил и сверка с планом — уже в главах выше
       var SKIP = { bal: 1, total: 1, payer: 1, tolog: 1, neutral: 1 }, keep = function (c) { return !SKIP[c.id]; };
-      var gd = tres.good.filter(keep), im = tres.improve.filter(keep), nx = im.filter(function (c) { return c.next; })[0];
-      var items = [];
-      if (gd[0]) items.push(["✅", gd[0]]);
-      if (im[0]) items.push(["💡", im[0]]);
-      if (nx) items.push(["👉", { h: nx.next }]);
-      if (items.length) out6 = chap("vy", "Выводы про нас", "", items.map(function (it) {
-        var c = it[1];
-        return tpl("<div class='ut-cl'><span class='ut-ce' aria-hidden='true'>{e}</span><div><b>{h}</b>{!p}{!act}</div></div>", { e: it[0], h: c.h, p: c.p ? tpl("<small>{p}</small>", { p: c.p }) : "",
-          act: c.act ? tpl("<button type='button' class='linkish ut-act' data-iact='{a}'>{l} ›</button>", { a: c.act, l: c.actLabel || "Открыть" }) : "" });
+      var items = tres.improve.filter(keep).slice(0, 2).concat(tres.good.filter(keep).slice(0, 2));
+      if (items.length) out6 = chap("vy", "Что изменилось", "", items.map(function (c) {
+        return tpl("<div class='it-line'><b>{h}</b><p>{p}</p>{!act}</div>", { h: c.h, p: c.p || "",
+          act: c.act ? tpl("<button type='button' class='btn' data-iact='{a}'>{l}</button>", { a: c.act, l: c.actLabel || "Открыть" }) : "" });
       }).join(""));
     }
-    html += out1 + out2 + out3 + out4 + out5 + out6;
+    html += "<div class='us-g'><div>" + out1 + out4 + "</div><div>" + out2 + out3 + out6 + "</div></div>"; // esc-ok: главы собраны через chap() и tpl()
     if (ui.us && ui.us.level === "full") html += "<div class='section row'><button class='btn' id='openPartner'>Открыть её бюджет целиком</button></div>";
     html += "<p class='an-foot'>Суммы в €. Общие траты — целиком, обе доли.</p>";
     $main.innerHTML = html;

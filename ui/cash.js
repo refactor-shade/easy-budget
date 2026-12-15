@@ -66,15 +66,15 @@
     var tot = splitSum(E.eur(cashEurTotal(), { dec: 2 }));
     // рубли и доллары в итог € не входят — говорим, где они, иначе итог выглядит неполным
     var other = pockets.filter(function (p) { return pocketCur(p.id) !== "€" && bal[p.id]; });
-    html += tpl("<section class='card cash-top'><div class='ct-row'><div class='ct-tx'><span class='ct-lbl'>Всего наличными</span><span class='ct-sum num'>{t0}<span class='c'>{t1}</span></span>{!oth}</div></div>{!btn}<div class='pk-grid'>{!tiles}</div>{!add}</section>", {
+    html += tpl("<div class='cash-g'><div><section class='card cash-top'><div class='ct-row'><div class='ct-tx'><span class='ct-lbl'>Всего наличными</span><span class='ct-sum num'>{t0}<span class='c'>{t1}</span></span>{!oth}</div></div>{!btn}<div class='pk-list'>{!tiles}{!add}</div></section>", {
       t0: tot[0], t1: tot[1],
       oth: other.length ? tpl("<span class='ct-oth'>и {o}</span>", { o: other.map(function (p) { return E.fmt(bal[p.id], { cur: pocketCur(p.id) }) + " в «" + p.name + "»"; }).join(", ") }) : "",
       btn: ro ? "" : "<div class='ct-acts'><button type='button' class='btn primary' data-ck='spend'>Потратила</button>" + (pockets.length > 1 ? "<button type='button' class='btn' data-ck='move'>Переложила</button>" : "") + "<button type='button' class='btn' data-ck='in'>Сняла с карты</button></div>",
       tiles: pockets.map(function (p) {
-        return tpl("<button type='button' class='pk-t' data-pk='{id}'{!dis}><span class='pk-n'>{name}</span><b class='num'>{bal}</b>{!re}</button>", {
-          id: p.id, dis: ro ? " disabled" : "", re: ro ? "" : "<span class='pk-re'>пересчитать</span>", name: p.name, bal: E.fmt(bal[p.id] || 0, { cur: pocketCur(p.id) }) });
+        return tpl("<button type='button' class='pk-r' data-pk='{id}'{!dis}><span>{name}</span><b class='num'>{bal}</b>{!go}</button>", {
+          id: p.id, dis: ro ? " disabled" : "", go: ro ? "" : "<span class='arr' aria-hidden='true'>›</span>", name: p.name, bal: E.fmt(bal[p.id] || 0, { cur: pocketCur(p.id) }) });
       }).join(""),
-      add: ro ? "" : "<button type='button' class='linkish pk-add' id='addPocket'>+ карман</button>" });
+      add: ro ? "" : "<button type='button' class='pk-r pk-new' id='addPocket'>Добавить карман</button>" });
 
     // то, что ждёт решения: траты от 20 € не в плане и похожие на общие — одной строкой, если есть
     var np = [], sc = [];
@@ -84,21 +84,21 @@
       var nw = np.length + sc.length;
       if (nw) html += tpl("<button type='button' class='card cash-wait' id='cashWait'><span class='cw-tx'><b>{t}</b><span class='small muted'>{s}</span></span><span class='arr' aria-hidden='true'>›</span></button>", {
         t: nw + " " + plural(nw, "трата ждёт", "траты ждут", "трат ждут") + " решения",
-        s: np.concat(sc).map(function (t) { return t.note || "без описания"; }).join(", ") });
+        s: up1(np.concat(sc).map(function (t) { return t.note || "без описания"; }).join(", ")) });
     }
 
     // история по дням
     var all = (c.tx || []).map(function (t) { return Object.assign({ own: true }, t); }).concat(lines).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0); });
     var today = E.todayISO(), yday = E.addDays(today, -1), lastD = null;
     var dayT = function (d) { var s = new Date(d + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" }); return d === today ? "Сегодня" : d === yday ? "Вчера, " + s : s; };
-    html += "<h2 class='cash-h2'>История</h2>" + (all.length ? "<ul class='card cash-hist'>" + all.slice(0, ui.cashLimit || 60).map(function (t) {
-      var flow = t.kind === "move" ? "из " + pocketName(t.from) + " в " + pocketName(t.to) : t.kind === "in" ? "с карты в " + pocketName(t.to) : t.kind === "out" ? "из " + pocketName(t.from) + " на карту" :
-        t.kind === "ext" ? "в " + pocketName(t.to) : t.kind === "adjust" ? "пересчёт · " + pocketName(t.to) : pocketName(t.from);
+    html += "</div><div><h2 class='cash-h2'>История</h2>" + (all.length ? "<ul class='card cash-hist'>" + all.slice(0, ui.cashLimit || 60).map(function (t) {
+      var flow = t.kind === "move" ? pocketName(t.from) + " → " + pocketName(t.to) : t.kind === "in" ? "Карта → " + pocketName(t.to) : t.kind === "out" ? pocketName(t.from) + " → карта" :
+        t.kind === "ext" || t.kind === "adjust" ? pocketName(t.to) : pocketName(t.from);
       var sgn = t.kind === "spend" || t.kind === "out" ? -1 : t.kind === "move" ? 0 : 1, v = t.kind === "adjust" ? t.cents : sgn * t.cents;
       var ic = t.kind === "move" ? "⇄" : t.kind === "adjust" ? "=" : v > 0 ? "+" : "−";
       var isRecount = t.kind === "adjust" && /^пересч/i.test(t.note || "");
       if (isRecount) flow = pocketName(t.to);
-      var title = isRecount ? "Пересчёт" : t.shared ? tpl("{d} <span class='badge'>общая</span>", { d: t.shared.desc }) : esc(t.note || (K.KINDS.find(function (k) { return k.id === t.kind; }) || { name: "пересчёт" }).name);
+      var title = isRecount ? "Пересчёт" : t.shared ? tpl("{d} <span class='badge'>общая</span>", { d: up1(t.shared.desc) }) : esc(up1(t.note || (K.KINDS.find(function (k) { return k.id === t.kind; }) || { name: "пересчёт" }).name));
       var head = t.date !== lastD ? tpl("<li class='ch-day'>{d}</li>", { d: dayT(t.date) }) : ""; lastD = t.date;
       // удалить и «не из налички» — в окне записи, не крестиком в строке
       var edAttr = ro ? "" : t.own ? tpl(" ch-edit' data-edtx='{id}' tabindex='0' role='button", { id: t.id }) : t.shared ? tpl(" ch-edit' data-edsh='{id}' tabindex='0' role='button", { id: t.shared.id }) : "";
@@ -106,7 +106,7 @@
         ed: edAttr, go: edAttr ? "<span class='arr' aria-hidden='true'>›</span>" : "", ic: ic, title: title, sub: flow, c: v > 0 ? "pos" : "",
         v: v === 0 ? E.fmt(t.cents, { cur: pocketCur(t.from) }) : E.fmt(v, { cur: pocketCur(t.from || t.to), plus: v > 0 }) });
     }).join("") + "</ul>" + (all.length > (ui.cashLimit || 60) ? "<button class='btn ghost sm cash-more' id='cashMore'>Показать ещё</button>" : "") :
-      "<p class='empty'>Пока пусто. Наличные траты из «Мы», где платила ты, появятся здесь сами.</p>");
+      "<p class='empty'>Пока пусто. Наличные траты из «Мы», где платила ты, появятся здесь сами.</p>") + "</div></div>";
     $main.innerHTML = html;
     var cm = $main.querySelector("#cashMore"); if (cm) cm.onclick = function () { ui.cashLimit = (ui.cashLimit || 60) + 100; render(); };
     if (ro) return;
@@ -144,22 +144,25 @@
     var cw = $main.querySelector("#cashWait"); if (cw) cw.onclick = function () { waitSheet(np, sc); };
   };
 
-  // Окно кармана: сверху — сколько на самом деле (пересчёт), ниже — название, валюта, «по умолчанию», «Убрать»
+  function up1(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function curRow(sel) { return xfRow("Валюта", sel, tpl("<select id='pkC' aria-label='Валюта'>{!o}</select>", { o: ["EUR", "USD", "RUB"].map(function (x) { return tpl("<option{!s}>{x}</option>", { s: x === sel ? " selected" : "", x: x }); }).join("") })); }
+  // Окно кармана — как окно записи: название, крупно сколько на самом деле (пересчёт), ниже строки и «Убрать»
   function pocketSheet(p, bal) {
     if (!p) return;
     var c = cashState(), id = p.id, now = bal[id] || 0;
-    modal(tpl("<div class='m-body pk-sheet'><h2>{name}</h2><p class='small muted' style='margin:2px 0 0'>По учёту — {now}</p>" +
-      "<label class='f' style='margin-top:14px'>Сколько на самом деле<input id='rcV' inputmode='decimal' value='{v}' autofocus></label><div class='kv rc-diff'><span>Разница</span><b id='rcD'>0</b></div>" +
-      "<p class='small muted' style='margin:4px 0 0'>Разница запишется как «пересчёт», без категории. Не нужно вспоминать каждую мелочь :)</p>" +
-      "<div class='pk-set'><div class='form-grid'><label class='f'>Название<input id='pkN' value='{name}'></label><label class='f'>Валюта<select id='pkC'>{!cur}</select></label>" +
-      "<label class='row small' style='grid-column:1/-1'><input type='checkbox' id='pkD'{!def}> По умолчанию: сюда идут траты, где не указано откуда, и наличные из «Мы»</label></div></div></div>" +
-      "<div class='m-foot'><button class='btn ghost danger' data-act='del'>Убрать карман</button><span class='spacer'></span><button class='btn primary' data-act='ok'>Сохранить</button></div>", {
-        name: p.name, now: E.fmt(now, { cur: pocketCur(id) }), v: (now % 100 ? (now / 100).toFixed(2) : String(now / 100)).replace(".", ","), def: id === c.defaultPocket ? " checked" : "",
-        cur: ["EUR", "USD", "RUB"].map(function (x) { return tpl("<option{!s}>{x}</option>", { s: x === (p.cur || "EUR") ? " selected" : "", x: x }); }).join("") }), function (m) {
-            var inp = m.querySelector("#rcV"), dEl = m.querySelector("#rcD");
+    modal(tpl("<div class='m-body xf pk-sheet'><input class='xf-title' id='pkN' aria-label='Название' value='{name}'><p class='xf-meta'>Сколько там на самом деле</p>" +
+      "<div class='xf-sum ed'><input id='rcV' inputmode='decimal' aria-label='Сколько на самом деле' value='{v}'><span class='xf-cur'>{cs}</span></div>" +
+      "<div class='xf-rows'><div class='xf-row'><span>По записям</span><span class='xf-cl'>{now}</span></div><div class='xf-row'><span>Разница</span><span class='xf-cl' id='rcD'></span></div>{!cur}" +
+      "<label class='xf-row pk-def'><span>Основной карман<small>наличные траты записываются сюда, если не выбрать другой</small></span><input type='checkbox' id='pkD'{!def}></label></div>" +
+      "<div class='xf-btns'><button type='button' class='btn primary xf-go' data-act='ok'>Сохранить</button><button type='button' class='xf-del' data-act='del'>Убрать карман</button></div></div>", {
+        name: p.name, now: E.fmt(now, { cur: pocketCur(id) }), cs: pocketCur(id), v: xfSum(now) || "0", def: id === c.defaultPocket ? " checked disabled" : "", cur: curRow(p.cur || "EUR") }), function (m) {
+      m.classList.add("xf-win"); xfBind(m);
+      var inp = m.querySelector("#rcV"), dEl = m.querySelector("#rcD");
       var read = function () { try { return E.exprCents(inp.value); } catch (e) { return undefined; } };
-      var upd = function () { var v = read(); dEl.textContent = v === null || v === undefined ? "—" : E.fmt(v - now, { cur: pocketCur(id), plus: true }); };
+      var upd = function () { var v = read(); dEl.textContent = v === null || v === undefined ? "—" : v === now ? "нет" : E.fmt(v - now, { cur: pocketCur(id), plus: true }); };
       inp.addEventListener("input", upd); upd();
+      // сразу можно вписать сумму; на телефоне клавиатура не выскакивает сама
+      if (matchMedia("(pointer: coarse)").matches) { m.tabIndex = -1; m.focus({ preventScroll: true }); } else { inp.focus(); inp.select(); }
       m.querySelector("[data-act=del]").onclick = function () {
         var doRemove = function () {
           p.archived = true; if (c.defaultPocket === id) { var o = c.pockets.find(function (x) { return !x.archived; }); c.defaultPocket = o ? o.id : null; }
@@ -179,19 +182,22 @@
   }
   function addPocketModal() {
     var c = cashState();
-    modal("<form class='m-body' id='pkF'><h2>Новый карман</h2><div class='form-grid' style='margin-top:12px'><label class='f'>Название<input name='n' placeholder='например, Конверт на отпуск' required autofocus></label>" +
-      "<label class='f'>Сколько в нём сейчас<input name='v' inputmode='decimal' placeholder='0'></label><label class='f'>Валюта<select name='c'><option>EUR</option><option>USD</option><option>RUB</option></select></label></div><button type='submit' hidden></button></form>" +
-      "<div class='m-foot'><button class='btn ghost' data-act='x'>Отмена</button><button class='btn primary' data-act='ok'>Добавить</button></div>", function (m) {
-      var f = m.querySelector("#pkF");
-      var ok = function (e) {
-        if (e) e.preventDefault();
-        var nm = f.n.value.trim(); if (!nm) { f.n.focus(); return; }
-        var cents = 0; try { cents = E.exprCents(f.v.value || "0") || 0; } catch (err) { toast(err.message); return; }
-        c.pockets.push({ id: E.uid("p"), name: nm, cur: f.c.value, start: 0, sort: c.pockets.length + 1 });
+    modal("<div class='m-body xf pk-sheet'><input class='xf-title' id='pkN' aria-label='Название' placeholder='Название кармана'><p class='xf-meta'>Сколько в нём сейчас</p>" +
+      "<div class='xf-sum ed'><input id='rcV' inputmode='decimal' aria-label='Сколько в нём сейчас' placeholder='0'><span class='xf-cur'>€</span></div><div class='xf-rows'>" + curRow("EUR") + // esc-ok: строка выбора собрана через tpl()
+      "</div><div class='xf-btns'><button type='button' class='btn primary xf-go' data-act='ok'>Добавить</button></div></div>", function (m) {
+      m.classList.add("xf-win"); xfBind(m);
+      var n = m.querySelector("#pkN"), v = m.querySelector("#rcV"), cu = m.querySelector("#pkC");
+      cu.addEventListener("change", function () { m.querySelector(".xf-cur").textContent = { EUR: "€", USD: "$", RUB: "₽" }[cu.value]; });
+      n.focus();
+      var ok = function () {
+        var nm = n.value.trim(); if (!nm) { toast("Назови карман"); n.focus(); return; }
+        var cents = 0; try { cents = E.exprCents(v.value || "0") || 0; } catch (err) { toast(err.message); return; }
+        c.pockets.push({ id: E.uid("p"), name: nm, cur: cu.value, start: 0, sort: c.pockets.length + 1 });
         if (cents) c.tx.push({ id: E.uid("t"), ts: Date.now(), date: E.todayISO(), kind: "adjust", to: c.pockets[c.pockets.length - 1].id, cents: cents, note: "начальный остаток" });
         closeModal(); changed(); toast("Карман «" + nm + "» добавлен");
       };
-      f.onsubmit = ok; m.querySelector("[data-act=ok]").onclick = ok; m.querySelector("[data-act=x]").onclick = closeModal;
+      [n, v].forEach(function (el) { el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok(); } }); });
+      m.querySelector("[data-act=ok]").onclick = ok;
     });
   }
   // «N трат ждут решения»: не в плане (В план / Уже есть / Не нужно) и похожие на общие (Перенести / Это личная) — в одном окне
@@ -200,7 +206,7 @@
     var scHtml = sc.length ? tpl("<div class='cash-sc'><h3 class='cw-h'>Похоже на общие</h3><p class='small muted cw-p'>Записаны только в наличку — в «Мы» их нет, и в баланс с {p} они не попали.</p><ul class='lg-list'>{!li}</ul></div>", {
       p: sh && sh.partner ? sh.partner.name : "партнёром",
       li: sc.map(function (t) {
-        return tpl("<li class='lg' data-sc='{id}'><div class='lg-main'><b>{note}</b><span class='small muted'>{date} · {pocket}</span></div><div class='lg-val num'>{sum}</div><div class='lg-act'>" +
+        return tpl("<li class='lg' data-sc='{id}'><div class='lg-main'><b>{note}</b><span class='small muted'>{date}, {pocket}</span></div><div class='lg-val num'>{sum}</div><div class='lg-act'>" +
           "<button type='button' class='btn sm primary' data-sca='move'>Перенести в общие</button><button type='button' class='btn sm ghost' data-sca='skip'>Это личная</button></div></li>", {
             id: t.id, note: t.note || "без описания", date: t.date.slice(8, 10) + "." + t.date.slice(5, 7), pocket: pocketName(t.from), sum: E.fmt(t.cents, { cur: "€" }) });
       }).join("") }) : "";
@@ -328,8 +334,8 @@
   function cashPlanCardHtml(list, title) {
     return tpl("<div class='card cash-np'><h2>{t}</h2><ul class='lg-list'>{!li}</ul></div>", { t: title || "Наличкой, не в плане", li: list.map(function (t) {
       var ci = Plus.spendCat(Plus.phParse(t.note || "").words);
-      return tpl("<li class='lg' data-cnp='{id}'><div class='lg-main'><b>{note}</b><span class='small muted'>{date} · {pocket}</span></div><div class='lg-val'>{sum}</div><div class='lg-act'><select aria-label='Категория плана'>{!opts}</select>" +
-        "<button type='button' class='btn sm primary' data-cnpa='add'>В план</button><button type='button' class='btn sm' data-cnpa='had'>Уже есть</button><button type='button' class='btn sm ghost' data-cnpa='skip'>Не нужно</button></div></li>", {
+      return tpl("<li class='lg' data-cnp='{id}'><div class='lg-main'><b>{note}</b><span class='small muted'>{date}, {pocket}</span></div><div class='lg-val'>{sum}</div><div class='lg-act lg-one'><select aria-label='Категория плана'>{!opts}</select>" +
+        "<button type='button' class='btn sm primary' data-cnpa='add'>В план</button><button type='button' class='btn sm' data-cnpa='had'>Уже есть</button><button type='button' class='it-x' data-cnpa='skip' aria-label='Не нужно' title='Не нужно'>×</button></div></li>", {
           id: t.id, note: t.note || "без описания", date: t.date.slice(8, 10) + "." + t.date.slice(5, 7), pocket: pocketName(t.from), sum: E.fmt(t.cents, { cur: "€" }),
           opts: catOptions(ci ? ci.id : otherCat(), function (x) { return x.block !== "income" && x.block !== "savings"; }) });
     }).join("") });
