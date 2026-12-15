@@ -293,7 +293,7 @@
     if (!I) return null;
     var y = String((opts.today || E.todayISO()).slice(0, 4)); if (!state.years[y]) y = Object.keys(state.years).sort().pop();
     var res = I.personal(state, y, { today: opts.today, shared: opts.shared, toLog: 0 });
-    var t = sh.row(["Выводы " + y, "Обновлено: " + (opts.generatedAt || "").slice(0, 16).replace("T", " ")]); sh.style(t, 1, 1, 3, { bold: true, bg: C.total });
+    var t = sh.row(["Выводы " + y, "Обновлено: " + localTime(opts.generatedAt)]); sh.style(t, 1, 1, 3, { bold: true, bg: C.total });
     function block(title, list, color) {
       if (!list.length) return;
       var hr = sh.row([title]); sh.style(hr, 1, 1, 3, { bold: true, bg: C.block });
@@ -370,7 +370,7 @@
   function settingsSheet(state, opts) {
     var s = state.settings || {}, sh = new Sheet(SETTINGS); sh.widths = { 1: 300, 2: 160 };
     var t = sh.row(["Easy Budget — копия бюджета"]); sh.style(t, 1, 1, 2, { bold: true, bg: C.total });
-    var upd = sh.row(["Обновлено", (opts.generatedAt || "").slice(0, 16).replace("T", " ")]);
+    var upd = sh.row(["Обновлено", localTime(opts.generatedAt)]);
     sh.style(upd, 2, 1, 1, { nf: "dd.mm.yyyy hh:mm", align: "left" });
     sh.row(["Эта таблица обновляется сама из приложения. Правки здесь перезапишутся при следующем обновлении — вноси их в приложении."]);
     sh.row(["Настройки"]);
@@ -390,6 +390,12 @@
   // ---------------------------------------------------------------------
   // Вся книга
   // ---------------------------------------------------------------------
+  // «Обновлено» — по местному времени, а не по Гринвичу
+  function localTime(iso) {
+    var d = iso ? new Date(iso) : null; if (!d || isNaN(d)) return "";
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
   function workbook(state, opts) {
     opts = opts || {};
     opts.today = opts.today || E.todayISO();
