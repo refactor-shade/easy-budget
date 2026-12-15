@@ -2524,7 +2524,10 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 .ct-sum { font: 300 48px/1.05 var(--numf); letter-spacing: -.035em; white-space: nowrap; margin-top: 2px; font-variant-numeric: tabular-nums lining-nums; }
 .ct-sum .c { font-size: .5em; color: var(--muted); letter-spacing: 0; }
 .ct-oth { font-size: 14px; color: var(--ink-2); margin-top: 4px; }
-.btn.ct-add { flex: none; min-height: 46px; padding: 0 20px; border-radius: 999px; font-size: 15px; }
+.ct-acts { display: flex; gap: 8px; margin-top: 16px; }
+.ct-acts .btn { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.pk-t .pk-re { font-size: 13px; color: var(--accent); margin-top: 4px; }
+.cash-hist .arr { flex: none; color: var(--muted); font-size: 18px; }
 .cash-top .pk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; max-width: none; }
 .pk-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--surface-2); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .pk-t:disabled { cursor: default; }
@@ -2558,8 +2561,9 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 @media (min-width: 821px) {
   .cash-wrap, .card.cash-top, .card.cash-wait, .card.cash-hist, .cash-h2 { max-width: 820px; }
   .cash-top .pk-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .ct-acts .btn { flex: 0 0 auto; padding: 0 20px; font-size: 15px; }
 }
-@media (max-width: 380px) { .ct-sum { font-size: 40px; } }
+@media (max-width: 380px) { .ct-sum { font-size: 40px; } .ct-acts { gap: 6px; } .ct-acts .btn { padding: 0 6px; font-size: 13.5px; } }
 .pk-set label.row { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; margin-top: 4px; }
 .pk-set label.row input { flex: none; margin-top: 3px; }
 /* «Доля сбережений» на компьютере: кольцо слева, цифры справа; переключатель План | Факт — по центру сверху */
