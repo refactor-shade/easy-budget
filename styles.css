@@ -2562,3 +2562,17 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 @media (max-width: 380px) { .ct-sum { font-size: 40px; } }
 .pk-set label.row { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px; margin-top: 4px; }
 .pk-set label.row input { flex: none; margin-top: 3px; }
+/* «Доля сбережений» на компьютере: кольцо слева, цифры справа; переключатель План | Факт — по центру сверху */
+@media (min-width: 1000px) {
+  .an-sh:has(> .an-hero2):has(> .an-kp) { display: grid; grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr); column-gap: 40px; align-items: center; }
+  .an-sh:has(> .an-hero2) > .an-basis { grid-column: 1 / -1; justify-self: center; width: min(420px, 100%); margin-bottom: 8px; }
+  .an-sh:has(> .an-hero2):has(> .an-kp) > .an-hero2 { margin: 0; }
+  .an-sh:has(> .an-hero2):has(> .an-kp) > .an-kp { margin: 0; padding-left: 40px; border-left: 1px solid var(--line); }
+  .an-sh:has(> .an-hero2):has(> .an-kp) > :not(.an-basis):not(.an-hero2):not(.an-kp) { grid-column: 1 / -1; }
+  .an-hero2 .an-ringw svg { width: 240px; height: 240px; }
+}
+/* «Поправить план» на компьютере: кнопки сеткой, а не столбиком на всю ширину */
+@media (min-width: 1000px) {
+  .util-fix .util-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .util-fix .util-acts .btn { margin: 0; width: auto; }
+}

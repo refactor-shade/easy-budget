@@ -3,6 +3,7 @@
   "use strict";
   // ===== АНАЛИЗ =====
   routes.analysis = function () {
+    fitCharts();
     var y = ui.anYear || ui.year;
     var a = E.monthly(state, y), t = a.total, ms = a.months;
     var prevY = String(Number(y) - 1), prev = state.years[prevY] ? E.monthly(state, prevY) : null;
@@ -108,7 +109,16 @@
 
   // v4 (AnalysisV4, 14 дек): «Анализ» как в макете — главы-вопросы, в каждой один белый лист с разделителями.
   // Карточки из старой раскладки остаются: категории за период и обе таблицы (таблицы — свёрнутыми строками).
-  var AW = 318;
+  // ширина графиков: на телефоне 318, на компьютере — под реальную ширину листа и в 1,3 раза крупнее (15 дек: «малюсенькие палочки»)
+  var AW = 318, AK = 1;
+  function fitCharts() {
+    AW = 318; AK = 1;
+    if (window.innerWidth < 1000 || !$main) return { AW: AW, AK: AK };
+    var cs = getComputedStyle($main), cw = $main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 40;
+    if (cw > 400) { AK = 1.3; AW = Math.round(Math.min(cw, 1000) / AK); }
+    return { AW: AW, AK: AK };
+  }
+  function bwOf(slot, d) { return AK === 1 ? d : Math.round(Math.min(slot * 0.55, d * 1.7)); }
   var MPREP = function (i) { return ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"][i]; };
   function f1(n) { return String(Math.round(n * 10) / 10); }
   function capF(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
@@ -151,7 +161,7 @@
     var st = ms.map(function (_, i) { return monthStatus(y, i); });
     var nets = ms.map(function (m) { return m.income || m.total ? m.income - m.total : null; });
     var pmax = Math.max.apply(null, nets.map(function (v) { return Math.max(0, v || 0); }).concat([1])), nmax = Math.max.apply(null, nets.map(function (v) { return Math.max(0, -(v || 0)); }));
-    var top = 12, bot = nmax ? 138 : 152, zero = top + (bot - top) * pmax / (pmax + nmax), k = (bot - top) / (pmax + nmax), slot = AW / 12, bw = 21;
+    var top = 12, bot = nmax ? 138 : 152, zero = top + (bot - top) * pmax / (pmax + nmax), k = (bot - top) / (pmax + nmax), slot = AW / 12, bw = bwOf(AW / 12, 21);
     var g = hatchDef("anHtR") + "<line x1='0' x2='" + AW + "' y1='" + f1(zero) + "' y2='" + f1(zero) + "' class='an-zero'/>"; // esc-ok: SVG из чисел, констант и esc()
     nets.forEach(function (v, i) {
       var x = i * slot + (slot - bw) / 2, plan = st[i] !== "fact";
@@ -168,7 +178,7 @@
       mn: capF(E.MONTHS[sel]), pl: planSel ? " по плану" : "", i: eur(rnd(m.income)), o: eur(rnd(m.total)), lbl: v < 0 ? "сверх дохода" : "осталось", n: eur(rnd(Math.abs(v))) });
     var planM = st.map(function (s, i) { return s !== "fact" && nets[i] !== null ? i : -1; }).filter(function (i) { return i >= 0; });
     var note = planM.length ? "Заштриховано — по плану." : ""; // одна общая подпись, без перечня месяцев
-    return "<svg viewBox='0 0 " + AW + " 178' width='100%' height='178' role='img' aria-label='Остаток по месяцам'>" + g + "</svg>" + tip + (note ? tpl("<p class='an-note'>{n}</p>", { n: note }) : ""); // esc-ok: SVG из чисел, констант и esc()
+    return "<svg viewBox='0 0 " + AW + " 178' width='100%' height='" + Math.round(178 * AK) + "' role='img' aria-label='Остаток по месяцам'>" + g + "</svg>" + tip + (note ? tpl("<p class='an-note'>{n}</p>", { n: note }) : ""); // esc-ok: SVG из чисел, констант и esc()
   }
 
   // капитал на конец месяца: 2 года или все; факт — линия с заливкой, план — пунктир; просадки — кружки
@@ -200,7 +210,7 @@
     });
     if (lastF >= 0) g += "<circle cx='" + f1(X(lastF)) + "' cy='" + f1(Y(pts[lastF].v)) + "' r='4' class='an-now'/>"; // esc-ok: SVG из чисел, констант и esc()
     pts.forEach(function (p, i) { g += "<g class='an-pt'><title>" + esc(capF(E.MONTHS[p.m]) + " " + p.yy + ": капитал " + eur(rnd(p.v)) + (p.fact ? "" : " по плану")) + "</title><circle cx='" + f1(X(i)) + "' cy='" + f1(Y(p.v)) + "' r='3' fill='transparent'/></g>"; }); // esc-ok: SVG из чисел и esc()
-    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='140' role='img' aria-label='Капитал на конец месяца'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
+    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Капитал на конец месяца'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
   }
 
   // шкала с ориентиром: band — зона ориентира, bar — значение
@@ -214,7 +224,7 @@
   // расходы по блокам: базовые · периодические · подписки; план заштрихован
   function blocksSvg(y, ms) {
     var tot = ms.map(function (m) { return (m.base || 0) + (m.periodic || 0) + (m.subs_es || 0) + (m.subs_ru || 0); }), mx = Math.max.apply(null, tot.concat([1]));
-    var slot = AW / 12, bw = 21, k = 104 / mx, g = hatchDef("anHtB");
+    var slot = AW / 12, bw = bwOf(AW / 12, 21), k = 104 / mx, g = hatchDef("anHtB");
     ms.forEach(function (m, i) {
       var x = i * slot + (slot - bw) / 2, yb = 118, segs = [["an-pos", m.base || 0], ["an-blue", m.periodic || 0], ["an-amber", (m.subs_es || 0) + (m.subs_ru || 0)]].filter(function (s) { return s[1] > 0; });
       var parts = "", yTop = yb;
@@ -226,7 +236,7 @@
       if (monthStatus(y, i) !== "fact" && tot[i]) parts += "<rect x='" + f1(x) + "' y='" + f1(yTop) + "' width='" + bw + "' height='" + f1(118 - yTop) + "' fill='url(#anHtB)'/>"; // esc-ok: SVG из чисел, констант и esc()
       g += "<g><title>" + esc(capF(E.MONTHS[i]) + ": базовые " + eur(rnd(m.base || 0)) + ", периодические " + eur(rnd(m.periodic || 0)) + ", подписки " + eur(rnd((m.subs_es || 0) + (m.subs_ru || 0)))) + "</title>" + parts + "</g>" + axT(x + bw / 2, 136, E.MONTHS[i].charAt(0)); // esc-ok: SVG из чисел, констант и esc()
     });
-    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='140' role='img' aria-label='Расходы по блокам'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
+    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Расходы по блокам'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
   }
 
   // разница с планом по неделям за год: выше, неделю можно нажать — её цифры под графиком
@@ -252,7 +262,7 @@
     var v = vals[sel];
     var tip = sel < 0 ? "" : v === null ? tpl("<div class='an-tip'><b>{w}:</b> сверки не было</div>", { w: shortWeek(y, idx[sel]) }) :
       tpl("<div class='an-tip'><b>{w}:</b> на счетах {how} <b class='num'>{a}</b></div>", { w: shortWeek(y, idx[sel]), how: Math.abs(v) < 100 ? "ровно по плану" : v > 0 ? "больше плана на" : "меньше плана на", a: Math.abs(v) < 100 ? "" : eur(rnd(Math.abs(v))) });
-    return "<svg viewBox='0 0 " + AW + " 154' width='100%' height='154' role='img' aria-label='Разница с планом по неделям'>" + g + "</svg>" + tip; // esc-ok: SVG и tip собраны выше
+    return "<svg viewBox='0 0 " + AW + " 154' width='100%' height='" + Math.round(154 * AK) + "' role='img' aria-label='Разница с планом по неделям'>" + g + "</svg>" + tip; // esc-ok: SVG и tip собраны выше
   }
 
   // план на 12 месяцев вперёд: дорогие месяцы тёмные, пунктир — обычный месяц (медиана)
@@ -272,7 +282,7 @@
     return { list: out, med: med };
   }
   function aheadSvg(d) {
-    var mx = Math.max.apply(null, d.list.map(function (o) { return o.v; }).concat([1])), slot = AW / d.list.length, bw = 21, k = 92 / mx, g = "";
+    var mx = Math.max.apply(null, d.list.map(function (o) { return o.v; }).concat([1])), slot = AW / d.list.length, bw = bwOf(AW / d.list.length, 21), k = 92 / mx, g = "";
     d.list.forEach(function (o, i) {
       var x = i * slot + (slot - bw) / 2, end = 118 - o.v * k;
       g += "<g><title>" + esc(capF(E.MONTHS[o.m]) + " " + o.yy + ": по плану " + eur(rnd(o.v))) + "</title><path d='" + barP(x, bw, 118, end, 4) + "' class='" + (o.peak ? "an-ink" : "an-plan") + "'/></g>"; // esc-ok: SVG из чисел, констант и esc()
@@ -281,7 +291,7 @@
     });
     var ym = 118 - d.med * k;
     g += "<line x1='0' x2='" + AW + "' y1='" + f1(ym) + "' y2='" + f1(ym) + "' class='an-med'/>"; // esc-ok: SVG из чисел, констант и esc()
-    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='140' role='img' aria-label='Расходы по плану на 12 месяцев'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
+    return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Расходы по плану на 12 месяцев'>" + g + "</svg>"; // esc-ok: SVG из чисел, констант и esc()
   }
 
   function anChapters(html, segAt, y, a, prev) {
@@ -499,6 +509,7 @@
 
   // ===== ВЫВОДЫ =====
   routes.insights = function () {
+    fitCharts();
     var curY = ui.year, res = window.BudgetInsights.personal(state, curY, insightCtx());
     // вопросы к плану следующего года — только те, что относятся к найденному
     var plan = activeYears().filter(function (y) { return Number(y) > Number(curY); })[0], q = [];
@@ -645,5 +656,16 @@
     });
   }
   // помощники графиков v4 — их же рисует «Мы → Наши итоги»
-  window.AnV4 = { ringSvg: ringSvg, bindTips: bindTips, AW: AW, f1: f1, barP: barP, axT: axT, kLbl: kLbl, hatchDef: hatchDef, capF: capF, andList: andList, MPREP: MPREP, meterHtml: meterHtml };
+  // ширина окна перешла порог телефон/компьютер или заметно поменялась — перерисовать графики под неё
+  var fitW = window.innerWidth, fitT = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(fitT);
+    fitT = setTimeout(function () {
+      var w = window.innerWidth, h = (location.hash || "").replace("#", "");
+      if ((w >= 1000) === (fitW >= 1000) && Math.abs(w - fitW) < 80) return;
+      fitW = w;
+      if (/^(analysis|insights|shared|ustotals|us)/.test(h)) render();
+    }, 250);
+  });
+  window.AnV4 = { ringSvg: ringSvg, bindTips: bindTips, AW: AW, fit: fitCharts, bwOf: function (slot, d) { return bwOf(slot, d); }, f1: f1, barP: barP, axT: axT, kLbl: kLbl, hatchDef: hatchDef, capF: capF, andList: andList, MPREP: MPREP, meterHtml: meterHtml };
 })();

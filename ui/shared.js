@@ -490,7 +490,7 @@
     html += fxMissingHtml();
     var months = nowM + 1;
     // v4: «Наши итоги» по макету UsTotalsV4 — главы-вопросы, в каждой один белый лист, без чипов-навигации
-    var V = window.AnV4, AW = V.AW, f1 = V.f1, prevY = String(Number(y) - 1), today = E.todayISO(), curY = today.slice(0, 4) === y;
+    var V = window.AnV4, fit = V.fit(), AW = fit.AW, AK = fit.AK, f1 = V.f1, prevY = String(Number(y) - 1), today = E.todayISO(), curY = today.slice(0, 4) === y;
     var spendEx = sh ? sh.expenses.filter(function (e) { return e.kind === "expense" || e.kind === "batch"; }) : [];
     var toE = function (e) { return S.toEur(e.cost, e.currency, e.date, state.settings); };
     var catKey = function (e) { return e.kind === "batch" && !e.cat ? "Сводные суммы" : S.catOf(e, sh.learned); };
@@ -527,7 +527,7 @@
       if (lastF >= 0) g += "<circle cx='" + f1(X(lastF)) + "' cy='" + f1(Y(capArr[lastF])) + "' r='4' class='an-now'/>" + V.axT(X(lastF), Y(capArr[lastF]) - 10, V.kLbl(capArr[lastF]), lastF > 9 ? "end" : "middle", true); // esc-ok: SVG из чисел, axT экранирует
       for (var k = 0; k < 12; k++) g += V.axT(X(k), 136, E.MONTHS[k].charAt(0), "middle"); // esc-ok: axT экранирует
       pts.forEach(function (p) { g += "<g class='an-pt'><title>" + esc(V.capF(E.MONTHS[p.i]) + ": " + (both ? "капитал вместе " : "капитал ") + eur(rnd(p.v)) + (p.i > lastF ? " по плану" : "")) + "</title><circle cx='" + f1(X(p.i)) + "' cy='" + f1(Y(p.v)) + "' r='3' fill='transparent'/></g>"; }); // esc-ok: SVG из чисел и esc()
-      return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='140' role='img' aria-label='Капитал по месяцам'>" + g + "</svg>"; // esc-ok: SVG собран выше
+      return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Капитал по месяцам'>" + g + "</svg>"; // esc-ok: SVG собран выше
     }
     var inc = tot("income"), out = tot("total"), savedT = inc - out;
     var sharedY = 0; spendEx.forEach(function (e) { if (e.date.slice(0, 4) === y) sharedY += toE(e); });
@@ -552,7 +552,7 @@
     var medY = med(full.map(function (k) { return mS[k]; })), medP = med(mP.filter(function (v) { return v > 0; }));
     var peak = -1; full.forEach(function (k) { if (peak < 0 || mS[k] > mS[peak]) peak = k; }); if (peak >= 0 && mS[peak] < medY * 1.2) peak = -1;
     function spendBars() {
-      var mx = Math.max.apply(null, mS.concat([medP, 1])), slot = AW / 12, bw = 16, k = 92 / mx, g = V.hatchDef("utHt");
+      var mx = Math.max.apply(null, mS.concat([medP, 1])), slot = AW / 12, bw = V.bwOf(AW / 12, 16), k = 92 / mx, g = V.hatchDef("utHt");
       for (var m = 0; m < 12; m++) {
         var x = m * slot + (slot - bw) / 2, v = mS[m], end = 118 - v * k;
         if (m <= nowIdx && v > 0) g += "<g><title>" + esc(V.capF(E.MONTHS[m]) + ": " + eur(rnd(v)) + (m === nowIdx ? ", месяц ещё идёт" : "")) + "</title><path d='" + V.barP(x, bw, 118, end, 4) + "' " + (m === nowIdx ? "fill='url(#utHt)'" : "class='" + (m === peak ? "an-ink" : "an-pos") + "'") + "/></g>"; // esc-ok: SVG из чисел и esc()
@@ -560,7 +560,7 @@
         g += V.axT(x + bw / 2, 136, E.MONTHS[m].charAt(0), "middle", m === peak); // esc-ok: axT экранирует
       }
       if (medP) g += "<line x1='0' x2='" + AW + "' y1='" + f1(118 - medP * k) + "' y2='" + f1(118 - medP * k) + "' class='an-med'/>"; // esc-ok: SVG из чисел
-      return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='140' role='img' aria-label='Общие траты по месяцам'>" + g + "</svg>"; // esc-ok: SVG собран выше
+      return "<svg viewBox='0 0 " + AW + " 140' width='100%' height='" + Math.round(140 * AK) + "' role='img' aria-label='Общие траты по месяцам'>" + g + "</svg>"; // esc-ok: SVG собран выше
     }
     var dPct = medP && medY ? Math.round((medY / medP - 1) * 100) : 0;
     var lead2 = !full.length ? "" : "Обычно около " + eur(rnd(medY)) + " в месяц" + (Math.abs(dPct) >= 5 ? ", на " + Math.abs(dPct) + "% " + (dPct > 0 ? "больше" : "меньше") + ", чем в " + prevY : "") + "." + (peak >= 0 ? " Дорогим вышел " + E.MONTHS[peak] + "." : "");
