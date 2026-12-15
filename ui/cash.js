@@ -111,7 +111,7 @@
     var cm = $main.querySelector("#cashMore"); if (cm) cm.onclick = function () { ui.cashLimit = (ui.cashLimit || 60) + 100; render(); };
     if (ro) return;
 
-    var unShared = function (id) { c.sharedMap = c.sharedMap || {}; c.sharedMap[id] = "none"; changed(); toast("Убрала из налички — в общих тратах она осталась"); };
+    var unShared = function (id) { c.sharedMap = c.sharedMap || {}; c.sharedMap[id] = "none"; changed(); toast("Убрала из налички"); };
     $main.querySelectorAll("[data-edsh]").forEach(function (li) {
       li.onclick = function () {
         var t = lines.find(function (x) { return x.shared.id === li.dataset.edsh; }); if (!t) return;
@@ -166,7 +166,7 @@
       m.querySelector("[data-act=del]").onclick = function () {
         var doRemove = function () {
           p.archived = true; if (c.defaultPocket === id) { var o = c.pockets.find(function (x) { return !x.archived; }); c.defaultPocket = o ? o.id : null; }
-          closeModal(); changed(); toast("Карман «" + p.name + "» убран — история осталась");
+          closeModal(); changed(); toast("Карман убран");
         };
         if (now !== 0) askConfirm("Тут ещё " + E.fmt(now, { cur: pocketCur(id) }) + ". Всё равно убрать? История сохранится.", "Убрать", doRemove); else doRemove();
       };
@@ -194,7 +194,7 @@
         var cents = 0; try { cents = E.exprCents(v.value || "0") || 0; } catch (err) { toast(err.message); return; }
         c.pockets.push({ id: E.uid("p"), name: nm, cur: cu.value, start: 0, sort: c.pockets.length + 1 });
         if (cents) c.tx.push({ id: E.uid("t"), ts: Date.now(), date: E.todayISO(), kind: "adjust", to: c.pockets[c.pockets.length - 1].id, cents: cents, note: "начальный остаток" });
-        closeModal(); changed(); toast("Карман «" + nm + "» добавлен");
+        closeModal(); changed(); toast("Карман добавлен");
       };
       [n, v].forEach(function (el) { el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ok(); } }); });
       m.querySelector("[data-act=ok]").onclick = ok;
@@ -248,7 +248,7 @@
       xfView({ title: title.charAt(0).toUpperCase() + title.slice(1), sum: xfSum(t.cents) || "0", sign: cur, meta: xfDate(t.date) + ", " + flow, note: planNote }, function () { cashEditModal(t, true); }, function () {
         askConfirm(cashDelText(t), "Удалить", function () {
           var inPlan = unplanCash(t);
-          c.tx = c.tx.filter(function (x) { return x.id !== t.id; }); closeModal(); changed(); toast(inPlan ? "Удалено — и из Плана" : "Запись удалена");
+          c.tx = c.tx.filter(function (x) { return x.id !== t.id; }); closeModal(); changed(); toast(inPlan ? "Удалено, и из Плана" : "Запись удалена");
         });
       });
       return;
@@ -318,7 +318,7 @@
           // доля уже в плане — «Общие траты и твой план» не предлагает её второй раз
           if (row.id) { state.settings.sharedLog = state.settings.sharedLog || {}; state.settings.sharedLog[row.id] = "added"; }
         }
-        changed(); toast("Перенесла в «Мы»" + (owe > 0 ? ": " + pName + " должна " + E.fmt(owe, { cur: "€" }) : ""));
+        changed(); toast("Перенесла в «Мы»");
       }).catch(function (err) { toast("Не сохранилось: " + err.message); });
     });
   }

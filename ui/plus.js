@@ -487,7 +487,7 @@
       if (md.catSure) state.settings.lastCat = md.cat;
       state.settings.recentCats = [md.cat].concat((state.settings.recentCats || []).filter(function (x) { return x !== md.cat; })).slice(0, 6);
       if (md.word && plusUi.over.cat) { state.settings.phraseCats = state.settings.phraseCats || {}; state.settings.phraseCats[phStem(md.word)] = md.cat; }
-      closeModal(); toast((md.tab === "income" ? "Доход " : "") + E.fmt(md.cents, { cur: "€" }) + " → «" + catName(md.cat) + "», " + (rep === "month" ? "каждый месяц с " + shortWeek(ys, wk.idx) : rep === "week" ? "каждую неделю с " + shortWeek(ys, wk.idx) : shortWeek(ys, wk.idx) + (envSaved ? " · уже в плане" : ""))); changed();
+      closeModal(); toast(E.fmt(md.cents, { cur: "€" }) + " → «" + catName(md.cat) + "»"); changed();
     } else if (md.tab === "shared") {
       saveShared(m, md, md.method, md.method === "cash" && md.paidByMe ? md.pocket : null);
     } else if (md.tab === "cash" && md.share !== "no") {
@@ -505,15 +505,14 @@
         ntx.plan = cashToPlan(pys, ensureCat(pcat), pw.idx, md.cents, (cur.note || "") + " (нал)", plusUi.over.cashEnv || "in"); inPlan = cashPlanToast(ntx);
       }
       c.tx.push(ntx);
-      closeModal(); toast("Записано: " + (cur.note || "наличка") + " " + E.fmt(md.cents, { cur: "€" }) + inPlan); changed();
+      closeModal(); toast(inPlan ? "Записано" + inPlan : "Записано: " + E.fmt(md.cents, { cur: "€" })); changed();
     }
   }
 
   // хвост подтверждения: куда в плане попала трата налички
   function cashPlanToast(t) {
     var p = t.plan; if (!p) return "";
-    if (p.inside === undefined) return " и в план «" + catName(p.cat) + "»";
-    return " · уже в плане «" + catName(p.cat) + "»" + (p.term ? ", сверх " + E.fmt(t.cents - p.inside, { cur: "€" }) : "");
+    return p.inside === undefined ? " и в план" : ", уже в плане";
   }
   // «Наличка» → «Заполнить по полям»: трата наличными из кармана; «И в план» — как при вводе фразой
   // (общую трату наличными удобнее вносить на вкладке «Общая»: там есть «наличными · карман»)
@@ -546,7 +545,7 @@
           if (!pw || !state.years[pys] || state.years[pys].archived) toast("Плана на эту дату нет — в план не вношу");
           else { ntx.plan = cashToPlan(pys, ensureCat(f.cat.value), pw.idx, v, (note || "") + " (нал)", f.env.value); inPlan = cashPlanToast(ntx); }
         }
-        c.tx.push(ntx); closeModal(); toast("Записано: " + (note || "наличка") + " " + E.fmt(v, { cur: Cash.pocketCur(ntx.from) }) + inPlan); changed();
+        c.tx.push(ntx); closeModal(); toast(inPlan ? "Записано" + inPlan : "Записано: " + E.fmt(v, { cur: Cash.pocketCur(ntx.from) })); changed();
       }
       f.onsubmit = function (e) { e.preventDefault(); ok(); };
       m.querySelector("[data-act=ok]").onclick = ok;

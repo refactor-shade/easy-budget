@@ -382,8 +382,8 @@
         var cur = ta[c.id] || 0, pr = tb[c.id] || 0, d = cur - pr;
         if (pr > 0 && Math.abs(d) >= 10000 && Math.abs(d / pr) >= 0.15) yoy.push({ c: c, d: d, p: d / pr, cur: cur, pr: pr });
       });
-      ups = yoy.filter(function (x) { return x.d > 0; }).sort(function (p, q) { return q.d - p.d; }).slice(0, 3);
-      downs = yoy.filter(function (x) { return x.d < 0; }).sort(function (p, q) { return p.d - q.d; }).slice(0, 3);
+      ups = yoy.filter(function (x) { return x.d > 0; }).sort(function (p, q) { return q.d - p.d; }).slice(0, 4);
+      downs = yoy.filter(function (x) { return x.d < 0; }).sort(function (p, q) { return p.d - q.d; }).slice(0, 4);
       yoy = ups.concat(downs);
     }
     // два коротких списка вместо полосок и процентов; по нажатию — суммы за оба года
@@ -392,8 +392,8 @@
         return tpl("<div class='an-dv' data-dvt='{t}'><span>{n}</span><b class='num'>{v}</b></div>", { n: x.c.name, v: eur(rnd(x.d), { plus: true }), t: y + ": " + eur(rnd(x.cur)) + " · " + prevY + ": " + eur(rnd(x.pr)) });
       }).join("") });
     };
-    var yoyH = !yoy.length ? "" : tpl("<div class='an-part'><h3>Что изменилось с {p} года</h3>{!up}{!down}</div>", {
-      p: prevY, up: yoyL("Тратишь больше", ups), down: yoyL("Тратишь меньше", downs) });
+    var yoyH = !yoy.length ? "" : tpl("<div class='an-part an-yoy'>{!up}{!down}</div>", {
+      up: yoyL("Тратишь больше", ups), down: yoyL("Тратишь меньше", downs) });
     // структура года — доли от всего дохода: «Остаётся» — тот же процент, что в кольце «Доля сбережений»
     var strH = "";
     if (bInc > 0 && window.BudgetInsights) {
@@ -416,7 +416,10 @@
     var pPeaks = pers.map(function (v, i) { return v > pMed * 1.6 && v > 30000 ? i : -1; }).filter(function (i) { return i >= 0; }).slice(0, 3);
     var bNote = (cv < 0.12 ? "Базовые почти не меняются. " : "") + (pPeaks.length ? "Периодических больше всего в " + andList(pPeaks.map(MPREP)) + "." : "");
     var chB = tpl("<div class='an-sh'>{!svg}<div class='an-lg'><span><i class='an-pos-b'></i>базовые</span><span><i class='an-s2-b'></i>периодические</span><span><i class='an-ink-b'></i>подписки</span></div></div>", { svg: blocksSvg(y, ms) });
-    var ch3 = tpl("<div class='an-sh an-sh-cats'>{!cats}<div class='an-side'>{!yoy}{!str}</div></div>", { cats: g("cats"), yoy: yoyH, str: strH });
+    var ch3 = tpl("<div class='an-sh an-sh-cats'>{!cats}</div>", { cats: g("cats") });
+    if (!yoyH) strH = strH.replace(/<h3>[^<]*<\/h3>/, "");
+    // годовое — отдельной карточкой: «Неделя / Месяц / Год» слева на него не влияет (15 дек)
+    var ch3y = !yoyH && !strH ? "" : tpl("<div class='an-sh an-sh-year'>{!yoy}{!str}</div>", { yoy: yoyH, str: strH });
 
     // ---- 4. совпадает ли план с жизнью ----
     // у архивного года (из таблицы) сверок по неделям нет — главы тоже нет; раньше «Анализ» за такой год не открывался
@@ -425,7 +428,7 @@
     dn.sort(function (p, q) { return p - q; });
     var med = dn.length ? dn[Math.floor(dn.length / 2)] : null;
     var cnt = lastW >= 0 ? Home.reconCount(y, r) : { all: 0, done: 0 }, nCal = cnt.all, nDone = cnt.done; // календарные недели, тот же счёт, что в Сверке
-    var lead4 = lastW >= 0 ? "Сверено " + nDone + " " + plural(nDone, "неделя", "недели", "недель") + " из " + nCal + "." + (med !== null ? " Обычная разница с планом — " + eur(rnd(med)) + "." : "") : "";
+    var lead4 = lastW >= 0 ? "Сверено " + nDone + " " + plural(nDone, "неделя", "недели", "недель") + " из " + nCal + "." + (dn.length > 3 ? " В половине из них разница с планом — до " + eur(rnd(med)) + "." : "") : "";
     var lastRw = -1; for (var w2 = 0; w2 <= lastW; w2++) if (r.fact[w2] !== null) lastRw = w2;
     var wsel = ui.anWk !== undefined && ui.anWk !== null && ui.anWk <= lastW ? ui.anWk : lastRw;
     var wk = lastW >= 0 ? { html: weeksHtml(r, y, lastW, wsel) } : null;
@@ -456,6 +459,7 @@
       ["mon", "Месяцы", "Остаток по месяцам", lead1b, ch1b],
       ["blk", "Расходы", "Расходы по месяцам", bNote.trim(), chB],
       ["cat", "Траты", "Куда уходят деньги?", lead3, ch3],
+      ["yr", "Год к году", yoyH ? "Что изменилось с " + prevY + " года" : "На что уходит доход", yoyH ? (planLeft.length ? "Сравниваю годы целиком, " + y + "\u00a0— вместе с\u00a0планом." : "Сравниваю годы целиком.") : "", ch3y],
       ["pl", "План и жизнь", "Совпадает ли план с жизнью?", lead4, ch4],
       ["fw", "Впереди", "Что впереди?", lead5, ch5],
       ["tb", "Таблицы", "Таблицы", "", tables]

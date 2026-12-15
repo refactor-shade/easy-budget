@@ -62,14 +62,14 @@
   }
 
   // Строка «По категориям за месяц»: траты месяца, с какими строками плана сравниваю, довписать / не учитывать
-  // категория одной общей траты: у вас обеих, похожие дальше пойдут туда же; с отменой
-  function setSharedCat(e, c) {
-    var prev = e.cat, prevL = sh.learned[S.norm(e.desc)];
-    e.cat = c; if (c !== "Прочее") learn(e.desc, c);
-    Store.updateShared(e.id, { category: c }).catch(function (err) { toast("Не сохранилось: " + err.message + ". Проверь связь"); });
-    pushUndo({ label: c === "Прочее" ? "«" + e.desc + "» — оставила в «Прочем»" : "«" + e.desc + "» → " + catLabel(c) + ". Похожие буду относить сюда же", revert: function () {
-      e.cat = prev; if (c !== "Прочее") learn(e.desc, prevL || null);
-      return Store.updateShared(e.id, { category: prev || null });
+  // категория общей траты (или нескольких одинаковых сразу): у вас обеих, похожие дальше пойдут туда же; одна отмена на всех
+  function setSharedCat(e, c, list) {
+    var all = list || [e], prev = all.map(function (x) { return x.cat; }), prevL = sh.learned[S.norm(e.desc)], n = all.length > 1 ? " · " + all.length + " " + plural(all.length, "трата", "траты", "трат") : "";
+    all.forEach(function (x) { x.cat = c; }); if (c !== "Прочее") learn(e.desc, c);
+    Promise.all(all.map(function (x) { return Store.updateShared(x.id, { category: c }); })).catch(function (err) { toast("Не сохранилось: " + err.message + ". Проверь связь"); });
+    pushUndo({ label: c === "Прочее" ? "Оставила в «Прочем»" : "В «" + shortCat(c) + "»" + n, revert: function () {
+      if (c !== "Прочее") learn(e.desc, prevL || null);
+      return Promise.all(all.map(function (x0, i) { var x = sh.expenses.find(function (z) { return z.id === x0.id; }) || x0; x.cat = prev[i]; return Store.updateShared(x.id, { category: prev[i] || null }); }));
     } });
   }
   function tlRowSheet(x, ty, tm, rr) {
@@ -125,7 +125,7 @@
           if (rr) picked.forEach(function (pid) { for (var q = 0; q < 5; q++) { var c0 = rr.cells[pid] && rr.cells[pid][tm * 5 + q]; if (c0 && c0.cents < 0) plw[q] -= c0.cents; } });
           var parts = S.spreadGap(pw, plw, gap);
           parts.forEach(function (pt) { addToCell(ty, target, tm * 5 + pt.i, String(pt.cents / 100), "общие сверх плана"); });
-          closeModal(); changed(); toast("Довписала " + parts.map(function (pt) { return E.eur(pt.cents, { dec: 0 }) + " · " + shortWeek(ty, tm * 5 + pt.i); }).join(", ") + " в «" + catName(target) + "»");
+          closeModal(); changed(); toast("Довписала в план " + E.eur(parts.reduce(function (s2, pt) { return s2 + pt.cents; }, 0), { dec: 0 }));
         };
       };
       var saveMap = function () {
@@ -219,7 +219,7 @@
           for (var q = 0; q < 5; q++) { var x0 = r.cells[ucat][mm * 5 + q]; plw[q] = x0 && x0.cents < 0 ? -x0.cents : 0; }
           var parts = S.spreadGap(pw, plw, paid[mm] - plan[mm]);
           parts.forEach(function (pt) { addToCell(y, ucat, mm * 5 + pt.i, String(pt.cents / 100), "счета из общих"); });
-          changed(); toast("Довписала " + parts.map(function (pt) { return E.eur(pt.cents, { dec: 0 }) + " · " + shortWeek(y, mm * 5 + pt.i); }).join(", ") + " в «" + catName(ucat) + "»");
+          changed(); toast("Довписала в план " + E.eur(parts.reduce(function (s2, pt) { return s2 + pt.cents; }, 0), { dec: 0 }));
         };
       });
       var sel = $main.querySelector("#ucSel"); if (sel) sel.onchange = function () { if (sel.value) { set.utilCat = sel.value; changed(); } };
@@ -237,7 +237,7 @@
               inWeek.forEach(function (e) { set.sharedLog[e.id] = "added"; });
             }
           });
-          changed(); toast("План коммуналки за прошедшие месяцы = счета");
+          changed(); toast("План — как в счетах");
         });
       };
       var ba = $main.querySelector("#ucAvg");
@@ -254,7 +254,7 @@
           yr.recurring.push({ id: E.uid("r"), catId: ucat, expr: String(-avg / 100), cents: -avg, weeks: wim, from: fromISO, to: null });
           var en = (yr.entries || {})[ucat] || {};
           Object.keys(en).forEach(function (k) { if (Number(k) >= fromM * 5) delete en[k]; });
-          changed(); toast("Коммуналка на будущее: " + E.eur(avg, { dec: 0 }) + " в месяц");
+          changed(); toast("Вписала по " + E.eur(avg, { dec: 0 }) + " в месяц");
         });
       };
     }
@@ -768,13 +768,22 @@
         n: trL.length, w: plural(trL.length, "трата", "траты", "трат"),
         li: trL.map(function (e) { return tpl("<li><label class='oth-trc'><input type='checkbox' data-trid='{id}' checked><span>{d}</span><b class='num'>{v}</b></label></li>", { id: e.id, d: (e.desc || "без описания") + " · " + Number(e.date.slice(8, 10)) + " " + E.MONTHS_SHORT[Number(e.date.slice(5, 7)) - 1], v: E.fmt(e.cost, { cur: e.currency === "EUR" ? "€" : e.currency }) }); }).join("") });
     if (!list.length) html += tpl("<p class='tl-ok'>✓ {t}</p>", { t: all ? "В «Прочем» ничего не осталось." : "За " + y + " всё разобрано." });
-    else html += tpl("<div class='an-sh oth-sh'><ul class='oth-list2'>{!li}</ul></div>{!more}<button type='button' class='btn oth-keepall' id='othKeepAll'>Остальное оставить в «Прочем»</button>", {
-      more: list.length > 60 ? "<p class='an-note oth-older'>Показаны первые 60 — разберёшь их, появятся следующие.</p>" : "",
-      li: list.slice(0, 60).map(function (e) {
-        var tr = S.looksLikeTransfer(e.desc, spaceNames());
-        return tpl("<li class='oth-r'><span class='oth-m'><b>{desc}</b><small>{date} · {who} · {cost}{tr}</small></span><button type='button' class='oth-mv' data-oid='{id}'>В категорию</button></li>", {
-          id: e.id, desc: e.desc || "без описания", cost: E.fmt(e.cost, { cur: e.currency === "EUR" ? "€" : e.currency }),
-          date: Number(e.date.slice(8, 10)) + " " + E.MONTHS_SHORT[Number(e.date.slice(5, 7)) - 1], who: e.paidByMe ? "ты" : partner, tr: tr ? " · похоже на перевод" : "" });
+    // одинаковые траты — одной строкой, крупные сверху: один выбор категории на всю группу (15 дек)
+    var gm = {}, groups = [];
+    list.forEach(function (e) { var k = S.norm(e.desc) || "#" + e.id; if (!gm[k]) groups.push(gm[k] = { k: k, l: [], sum: 0 }); gm[k].l.push(e); gm[k].sum += S.toEur(e.cost, e.currency, e.date, state.settings) || 0; });
+    groups.sort(function (a, b) { return b.sum - a.sum; });
+    var gCost = function (g) { var c0 = g.l[0].currency, one = g.l.every(function (e) { return e.currency === c0; }); return one ? E.fmt(g.l.reduce(function (s2, e) { return s2 + e.cost; }, 0), { cur: c0 === "EUR" ? "€" : c0 }) : "≈ " + E.eur(rnd(g.sum)); };
+    var gSub = function (g) {
+      var e = g.l[0], mo = function (x) { return E.MONTHS_SHORT[Number(x.date.slice(5, 7)) - 1]; }, m0 = mo(g.l[g.l.length - 1]);
+      if (g.l.length === 1) return Number(e.date.slice(8, 10)) + "\u00a0" + mo(e) + " · " + (e.paidByMe ? "ты" : partner);
+      return g.l.length + " " + plural(g.l.length, "трата", "траты", "трат") + " · " + (m0 === mo(e) ? m0 : m0 + "\u00a0— " + mo(e));
+    };
+    var shown = groups.slice(0, 60);
+    if (list.length) html += tpl("<div class='an-sh oth-sh'><ul class='oth-list2'>{!li}</ul></div>{!more}<button type='button' class='btn oth-keepall' id='othKeepAll'>Остальное оставить в «Прочем»</button>", {
+      more: groups.length > 60 ? "<p class='an-note oth-older'>Показаны первые 60 — разберёшь их, появятся следующие.</p>" : "",
+      li: shown.map(function (g, i) {
+        return tpl("<li class='oth-r'><span class='oth-m'><b>{desc}</b><small>{sub}{tr}</small></span><span class='oth-v num'>{v}</span><button type='button' class='oth-mv' data-og='{i}'>В категорию</button></li>", {
+          i: i, desc: g.l[0].desc || "без описания", sub: gSub(g), v: gCost(g), tr: S.looksLikeTransfer(g.l[0].desc, spaceNames()) ? " · похоже на перевод" : "" });
       }).join("") });
     var nSeen = Object.keys(state.settings.otherSeen || {}).length;
     if (nSeen) html += tpl("<button type='button' class='linkish oth-older' id='othSeen'>Оставленные в «Прочем»: {n} · вернуть в список</button>", { n: nSeen });
@@ -782,36 +791,38 @@
     $main.innerHTML = html;
     var ob = $main.querySelector("#othAll"); if (ob) ob.onclick = function () { ui.otherAll = true; render(); };
     // выбрать категорию: сохраняем у вас обеих и запоминаем для похожих
-    function setCat(e, c) { setSharedCat(e, c); render(); }
-    function setTransfer(e) {
-      var prev = e.kind; e.kind = "refund";
-      Store.updateShared(e.id, { kind: "refund" }).catch(function (err) { toast("Не сохранилось: " + err.message); });
+    function setTransfer(l) {
+      var prev = l.map(function (e) { return e.kind; });
+      l.forEach(function (e) { e.kind = "refund"; });
+      Promise.all(l.map(function (e) { return Store.updateShared(e.id, { kind: "refund" }); })).catch(function (err) { toast("Не сохранилось: " + err.message); });
       render();
-      pushUndo({ label: "«" + e.desc + "» — перевод между вами, в расходы не идёт", revert: function () { e.kind = prev; return Store.updateShared(e.id, { kind: prev }); } });
+      pushUndo({ label: l.length > 1 ? "Отметила " + l.length + " " + plural(l.length, "перевод", "перевода", "переводов") : "Отметила как перевод", revert: function () {
+        return Promise.all(l.map(function (e0, i) { var e = sh.expenses.find(function (z) { return z.id === e0.id; }) || e0; e.kind = prev[i]; return Store.updateShared(e.id, { kind: prev[i] }); }));
+      } });
     }
     // трату берём заново в момент нажатия: общие траты могли перезагрузиться из облака, и старая копия уже не на экране
-    $main.querySelectorAll("[data-oid]").forEach(function (btn) {
+    $main.querySelectorAll("[data-og]").forEach(function (btn) {
       btn.onclick = function () {
-        var e = sh.expenses.find(function (x) { return x.id === btn.dataset.oid; });
+        var g = shown[Number(btn.dataset.og)], l = g.l.map(function (x0) { return sh.expenses.find(function (x) { return x.id === x0.id; }); }).filter(Boolean), e = l[0];
         if (!e) return;
         var rest = sharedCats().filter(function (c) { return top.indexOf(c) < 0 && c !== "Прочее"; });
         var chip = function (c) { return tpl("<button type='button' class='chip' data-pc='{c}'>{l}</button>", { c: c, l: catLabel(c) }); };
-        modal(tpl("<div class='m-body'><h2>{d}</h2><p class='muted' style='margin:2px 0 14px'>{date} · {cost}</p><div class='oth-cats'>{!top}</div>{!rest}" +
-          "<div class='oth-sec2'><button type='button' class='linkish' data-tr='1'>Это перевод между нами</button></div></div>" +
+        modal(tpl("<div class='m-body'><h2>{d}</h2><p class='muted' style='margin:2px 0 14px'>{date} · {cost}<br>Такие же траты потом отнесу туда сама.</p><div class='oth-cats'>{!top}</div>{!rest}" +
+          "<div class='oth-sec2'><button type='button' class='linkish' data-tr='1'>{trT}</button></div></div>" +
           "<div class='m-foot'><button class='btn ghost' data-act='x'>Отмена</button></div>", {
-            d: e.desc || "без описания", date: dayGen(e.date), cost: E.fmt(e.cost, { cur: e.currency === "EUR" ? "€" : e.currency }), top: top.map(chip).join(""),
+            d: e.desc || "без описания", date: gSub(g), cost: gCost(g), trT: l.length > 1 ? "Это переводы между нами" : "Это перевод между нами", top: top.map(chip).join(""),
             rest: rest.length ? tpl("<details class='oth-all'><summary>Все категории</summary><div class='oth-cats'>{!c}</div></details>", { c: rest.map(chip).join("") }) : "" }), function (m) {
           m.querySelector("[data-act=x]").onclick = closeModal;
-          m.querySelectorAll("[data-pc]").forEach(function (b) { b.onclick = function () { closeModal(); setCat(e, b.dataset.pc); }; });
-          m.querySelector("[data-tr]").onclick = function () { closeModal(); setTransfer(e); };
+          m.querySelectorAll("[data-pc]").forEach(function (b) { b.onclick = function () { closeModal(); setSharedCat(e, b.dataset.pc, l); render(); }; });
+          m.querySelector("[data-tr]").onclick = function () { closeModal(); setTransfer(l); };
         });
       };
     });
     var ka = $main.querySelector("#othKeepAll");
     if (ka) ka.onclick = function () {
-      var ids = list.slice(0, 60).map(function (e) { return e.id; }), seen = state.settings.otherSeen = state.settings.otherSeen || {};
+      var ids = [].concat.apply([], shown.map(function (g) { return g.l.map(function (e) { return e.id; }); })), seen = state.settings.otherSeen = state.settings.otherSeen || {};
       ids.forEach(function (id) { seen[id] = 1; });
-      changed(false, ids.length + " " + plural(ids.length, "трата осталась", "траты остались", "трат осталось") + " в «Прочем»");
+      changed(false, "Оставила в «Прочем»: " + ids.length);
     };
     var sv = $main.querySelector("#othSeen"); if (sv) sv.onclick = function () { state.settings.otherSeen = {}; changed(false, "Вернула в список"); };
     var allTr = $main.querySelector("#othAllTr");
@@ -822,7 +833,7 @@
       if (!ids.length) return;
       ids.forEach(function (id) { var e = sh.expenses.find(function (x) { return x.id === id; }); if (!e) return; prev[id] = e.kind; e.kind = "refund"; Store.updateShared(id, { kind: "refund" }).catch(function (err) { toast("Не сохранилось: " + err.message); }); });
       render();
-      pushUndo({ label: ids.length + " " + plural(ids.length, "трата отмечена", "траты отмечены", "трат отмечено") + " как переводы между вами", revert: function () {
+      pushUndo({ label: "Отметила " + ids.length + " " + plural(ids.length, "перевод", "перевода", "переводов"), revert: function () {
         return Promise.all(ids.map(function (id) { var e = sh.expenses.find(function (x) { return x.id === id; }); if (e) e.kind = prev[id] || "expense"; return Store.updateShared(id, { kind: prev[id] || "expense" }); }));
       } });
     };
@@ -866,7 +877,8 @@
     var bv = balK.length ? bal[balK[0]] : 0;
     // крупно — целая часть, копейки и знак валюты — мельче и серым (v4)
     var ubSum = (function (t) { var i = t.lastIndexOf(","); if (i < 0) i = t.search(/\u00A0?[^\d\s\u00A0]+$/); return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i)]; })(E.fmt(Math.abs(bv), { cur: balK.length ? sign$(balK[0]) : "€", dec: 2 }));
-    var html = sideNote + invite + tpl("<div class='card us-bal'><div class='ub-tx'><div class='small muted'>{who}</div><div class='ub-sum num'>{s0}<span class='c'>{s1}</span></div>{!more}</div>{!btn}</div>", {
+    // на компьютере: лента слева, баланс и ссылки справа (15 дек)
+    var html = sideNote + invite + tpl("<div class='sh-g'><div class='sh-r'><div class='card us-bal'><div class='ub-tx'><div class='small muted'>{who}</div><div class='ub-sum num'>{s0}<span class='c'>{s1}</span></div>{!more}</div>{!btn}</div>", {
       who: Math.abs(bv) < 1 ? "Вы в расчёте" : whoOwes(bv), s0: ubSum[0], s1: ubSum[1],
       more: balK.slice(1).map(function (k) { return tpl("<div class='small ub-more'>и ещё <b>{v}</b> — {who}</div>", { v: E.fmt(Math.abs(bal[k]), { cur: sign$(k), dec: 2 }), who: whoOwes(bal[k]).replace(/^Ты/, "ты") }); }).join(""),
       btn: balK.length ? "<button class='btn primary' id='settle'>Рассчитаться</button>" : "" });
@@ -908,6 +920,7 @@
       return true;
     }).slice().reverse();
     var o = function (v, l, sel) { return tpl("<option value='{v}'{!s}>{l}</option>", { v: v, l: l, s: sel ? " selected" : "" }); };
+    html += "</div><div class='sh-l'>";
     html += tpl("<div class='section us-feed'><div class='row' style='margin-bottom:10px'><input type='search' id='fQ' class='sh-search' placeholder='Поиск: описание, заметка, сумма' value='{q}' aria-label='Поиск по общим тратам'>" +
       "<button type='button' class='btn sh-ftoggle{on}' id='fToggle' aria-expanded='{exp}'>Фильтры{nf}</button>{!add}" +
       "<div class='sh-filters{open}'><select id='fY'>{!ys}</select><select id='fM'>{!ms}</select><select id='fC'><option value='all'>все категории</option>{!cs}</select><select id='fK'>{!ks}</select></div></div>", {
@@ -944,7 +957,7 @@
     html += tpl("<ul class='feed3 card'>{!li}</ul>{!more}</div>", { li: feedHtml,
       more: filtered.length > st.limit ? tpl("<div class='row' style='margin-top:10px'><button class='btn' id='more'>Показать ещё {n}</button><span class='small muted'>осталось {left}</span></div>", { n: Math.min(50, filtered.length - st.limit), left: filtered.length - st.limit }) : "" });
 
-    html += "<div class='us-foot small'><button class='linkish' id='shWhy'>Как считаются общие траты</button> · <button class='linkish' id='shExport'>Скачать CSV</button> · <label class='linkish'>Импорт из Splitwise<input type='file' id='swFile' accept='.csv,text/csv' hidden></label></div>";
+    html += "<div class='us-foot small'><button class='linkish' id='shWhy'>Как считаются общие траты</button> · <button class='linkish' id='shExport'>Скачать CSV</button> · <label class='linkish'>Импорт из Splitwise<input type='file' id='swFile' accept='.csv,text/csv' hidden></label></div></div></div>";
     $main.innerHTML = html;
 
     function reloadShared(msg) { return loadShared().then(function () { render(); if (msg) toast(msg); }).catch(function (err) { toast("Ошибка: " + err.message); }); }
@@ -984,7 +997,7 @@
           if (c === S.catOf(e, learned)) return;
           e.cat = c; learn(e.desc, c); btn.textContent = c;
           Store.updateShared(e.id, { category: c }).catch(function (err) { toast("Не сохранилось: " + err.message + ". Проверь связь"); });
-          pushUndo({ label: "«" + e.desc + "» → " + c + ". Похожие траты буду относить сюда же", revert: function () {
+          pushUndo({ label: "В «" + shortCat(c) + "»", revert: function () {
             e.cat = prev; learn(e.desc, prevLearned || null);
             return Store.updateShared(e.id, { category: prev || null });
           } });
@@ -996,7 +1009,7 @@
         var e = exps.find(function (x) { return x.id === b.dataset.kind; }), prev = e.kind, to = b.dataset.to;
         e.kind = to; render();
         Store.updateShared(e.id, { kind: to }).catch(function (err) { toast("Не сохранилось: " + err.message); });
-        pushUndo({ label: to === "refund" ? "«" + e.desc + "» — перевод между вами, в расходы не идёт" : "«" + e.desc + "» снова трата", revert: function () { e.kind = prev; return Store.updateShared(e.id, { kind: prev }); } });
+        pushUndo({ label: to === "refund" ? "Отметила как перевод" : "Снова считаю тратой", revert: function () { e.kind = prev; return Store.updateShared(e.id, { kind: prev }); } });
       };
     });
     $main.querySelectorAll("[data-delx]").forEach(function (b) {
@@ -1146,7 +1159,7 @@
         var row = (sh.rows || []).find(function (r) { return r.id === existing.id; });
         closeModal(); Store.deleteShared(existing.id).then(loadShared).then(function () {
           render();
-          if (row) pushUndo({ label: "Трата «" + existing.desc + "» удалена", revert: function () { return Store.insertShared([row]).then(loadShared); } });
+          if (row) pushUndo({ label: "Трата удалена", revert: function () { return Store.insertShared([row]).then(loadShared); } });
         });
       });
     }

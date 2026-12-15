@@ -18,7 +18,7 @@
         html += tpl("<label class='f' style='margin-top:6px'>{n}<select data-vis='{id}'>{!o}</select></label>", { n: p.name, id: p.userId,
           o: [["full", "видит полностью"], ["totals", "видит только итоги за месяц"], ["hidden", "не видит"]].map(function (o) { return tpl("<option value='{0}'{!s}>{1}</option>", { 0: o[0], 1: o[1], s: p.myLevel === o[0] ? " selected" : "" }); }).join("") });
       });
-      html += "<p class='small muted'>Личные категории (галочка «личная» ниже) не видны никому, даже при полном доступе.</p>";
+      html += "<p class='small muted'>Личные категории (отметка «личная» в окне категории) не видны никому, даже при полном доступе.</p>";
     }
     html += "</div>";
     html += tpl("<div class='card'><h2>Основное</h2><form id='setMain' class='form-grid'>" +
@@ -55,18 +55,17 @@
     html += "</div>";
 
     // счета
-    html += "<div class='section'><h2>Счета в обращении</h2><div class='tbl-wrap'><table class='t mcard'><thead><tr><th>Название</th><th>Тип</th><th>Валюта</th><th>Считать в факте с</th><th></th></tr></thead><tbody>" +
-      state.accounts.slice().sort(function (a, b) { return a.sort - b.sort; }).map(function (a) {
-        var o = function (v, l, sel) { return tpl("<option value='{v}'{!s}>{l}</option>", { v: v, l: l, s: sel ? " selected" : "" }); };
-        return tpl("<tr{!m}><td class='mc-title'><input type='text' data-acc='{id}' data-f='name' value='{name}' aria-label='Название счёта'></td>" +
-          "<td data-l='Тип'><select data-acc='{id}' data-f='kind'>{!kind}</select></td><td data-l='Валюта'><select data-acc='{id}' data-f='cur'>{!cur}</select></td>" +
-          "<td data-l='Считать в факте с'><input type='date' data-acc='{id}' data-f='countsFrom' value='{from}'></td>" +
-          "<td class='n mc-act'><button class='btn sm ghost' data-accarch='{id}'>{arch}</button></td></tr>", {
-            m: a.archived ? " class='muted'" : "", id: a.id, name: a.name, from: a.countsFrom || "", arch: a.archived ? "вернуть" : "в архив",
-            kind: o("cash_flow", "в обращении", a.kind === "cash_flow") + o("info", "для справки", a.kind === "info"),
-            cur: [["EUR", "€"], ["RUB", "₽ по курсу"], ["USD", "$ по курсу"]].map(function (x) { return o(x[0], x[1], E.accCur(a) === x[0]); }).join("") });
-      }).join("") + "</tbody></table></div><p class='small muted' style='margin:8px 0 0'>Счёт в ₽ или $: в Сверке пишешь сумму в этой валюте, приложение переводит по курсу и добавляет в «в обращении». С даты «Считать в факте с» рублёвая карта или доллары из накоплений переезжают сюда — капитал не меняется.</p>" +
-      "<div class='row' style='margin-top:8px'><button class='btn' id='addAcc'>+ счёт</button></div></div>";
+    // список; всё остальное — в окне счёта (accEditSheet), как у категорий (15 дек)
+    html += tpl("<div class='section card cat2'><h2>Счета в обращении</h2><p class='small muted'>Их остатки вписываешь в Сверке. Нажми на счёт, чтобы изменить.</p><div class='c2-group'>{!rows}</div><div class='acc-add'><button type='button' class='btn' id='addAcc'>+ счёт</button></div></div>", {
+      rows: state.accounts.slice().sort(function (a, b) { return (!!a.archived) - (!!b.archived) || a.sort - b.sort; }).map(function (a) {
+        var cu = E.accCur(a), bd = [];
+        if (a.kind === "info") bd.push("для справки");
+        if (cu !== "EUR") bd.push((cu === "RUB" ? "₽" : "$") + " по курсу");
+        if (a.countsFrom && !a.archived) bd.push("с " + dayGen(a.countsFrom) + (a.countsFrom.slice(0, 4) === E.todayISO().slice(0, 4) ? "" : " " + a.countsFrom.slice(0, 4)));
+        if (a.archived) bd.push("в архиве");
+        return tpl("<button type='button' class='c2-row{m}' data-acc='{id}'><span class='c2-n'>{n}</span>{!b}<span class='arr'>›</span></button>", {
+          m: a.archived ? " arch" : "", id: a.id, n: a.name, b: bd.map(function (t) { return tpl("<span class='c2-b'>{t}</span>", { t: t }); }).join("") });
+      }).join("") });
 
     // категории
     html += "<div class='section'><h2>Категории</h2><div class='tbl-wrap'><table class='t mcard'><thead><tr><th>Название</th><th>Блок</th><th>Валюта</th><th>Налоги и обязательные</th><th title='развлечения, путешествия, одежда, уход, хобби — для структуры трат в «Выводах»'>На радость</th><th title='не видна партнёру ни в деталях, ни в итогах'>Личная</th><th>Счёт в капитале</th><th></th></tr></thead><tbody>";
@@ -134,26 +133,8 @@
     });
     $main.querySelectorAll("[data-manual]").forEach(function (b) { b.onclick = function () { var y = b.dataset.manual; state.years[y].start = E.startOf(state, y); state.years[y].fromPrev = false; changed(); }; });
     $main.querySelectorAll("[data-auto]").forEach(function (b) { b.onclick = function () { state.years[b.dataset.auto].fromPrev = true; changed(); }; });
-    $main.querySelectorAll("[data-acc]").forEach(function (el) {
-      el.onchange = function () {
-        var a = state.accounts.find(function (x) { return x.id === el.dataset.acc; }); a[el.dataset.f] = el.value || null;
-        if (el.dataset.f === "cur") {
-          if (a.cur === "EUR") delete a.cur;
-          // ₽ / $ без даты — с начала текущей недели, чтобы прошлые недели не пересчитались
-          var wk = E.weekOfDate(E.todayISO());
-          if (a.cur && !a.countsFrom && wk) a.countsFrom = E.genWeeks(wk.year)[wk.idx].from;
-          changed(); toast(a.cur ? "«" + a.name + "» — в обращении с " + a.countsFrom.slice(8, 10) + "." + a.countsFrom.slice(5, 7) + ", по курсу" : "Сохранено");
-          return;
-        }
-        changed(true); toast("Сохранено");
-      };
-    });
-    $main.querySelectorAll("[data-accarch]").forEach(function (b) { b.onclick = function () { var a = state.accounts.find(function (x) { return x.id === b.dataset.accarch; }); a.archived = !a.archived; changed(); }; });
-    $main.querySelector("#addAcc").onclick = function () {
-      var n = prompt("Название счёта"); if (!n) return;
-      state.accounts.push({ id: E.uid("a"), name: n.trim(), kind: "cash_flow", sort: Math.max.apply(null, state.accounts.map(function (a) { return a.sort; }).concat([0])) + 1 });
-      changed();
-    };
+    $main.querySelectorAll("[data-acc]").forEach(function (b) { b.onclick = function () { accEditSheet(b.dataset.acc); }; });
+    $main.querySelector("#addAcc").onclick = function () { accEditSheet(null); };
     $main.querySelectorAll("[data-cat2]").forEach(function (el) {
       el.onchange = function () {
         var c = state.categories.find(function (x) { return x.id === el.dataset.cat2; });
@@ -441,6 +422,9 @@
       var t = h.textContent.trim(); el.dataset.sec = t; blocks.push(el);
     });
     var head = $main.querySelector(".page-head");
+    // на компьютере разделы всегда слева, справа — открытый раздел (15 дек); на телефоне — сначала список
+    var wide = !!(window.matchMedia && matchMedia("(min-width: 1000px)").matches);
+    if (wide && !sec) sec = "money";
     var tile = SET_TILES.find(function (x) { return x[0] === sec; });
     if (!tile) {
       blocks.forEach(function (b) { b.hidden = true; });
@@ -457,6 +441,7 @@
       return;
     }
     blocks.forEach(function (b) { b.hidden = tile[3].indexOf(b.dataset.sec) < 0; });
+    blocks.forEach(function (b) { var w = b.parentNode; if (w !== $main) w.hidden = blocks.every(function (x) { return x.parentNode !== w || x.hidden; }); });
     if (head) head.hidden = true;
     $main.insertAdjacentHTML("afterbegin", tpl("<div class='set-bar'><button type='button' class='back-link linkish' id='setBack'>‹ Настройки</button></div><h1 class='set-h1'>{1}</h1>", tile));
     if (sec === "money") {
@@ -517,8 +502,57 @@
       $main.querySelector("#scAdd").onclick = function () { textModal("Новая категория общих трат", "", function (n) { if (!n) return; if (all.indexOf(n) >= 0) { toast("Такая уже есть"); return; } sh.space.settings.customCats = (sh.space.settings.customCats || []).concat([n]); saveSp(); }, "например, «Животные»"); };
     }
     $main.querySelector("#setBack").onclick = function () { ui.setSec = null; render(); window.scrollTo(0, 0); };
+    if (!wide) return;
+    var box = document.createElement("div"); box.className = "set-c"; while ($main.firstChild) box.appendChild($main.firstChild);
+    $main.insertAdjacentHTML("afterbegin", tpl("<div class='set-g'><nav class='set-nav' aria-label='Разделы настроек'><h1>Настройки</h1>{!tiles}<a class='sn-i' href='#help'><b>Как это работает</b><small>справка и словарь терминов</small></a>{!out}</nav></div>", {
+      tiles: SET_TILES.map(function (x) { return tpl("<button type='button' class='sn-i{on}' data-st='{id}'{!cur}><b>{n}</b><small>{s}</small></button>", { on: x[0] === sec ? " on" : "", id: x[0], cur: x[0] === sec ? " aria-current='page'" : "", n: x[1], s: x[2] }); }).join(""),
+      out: cloud ? tpl("<div class='sn-me small muted'>{e}<button type='button' class='linkish' id='signOut2'>Выйти</button></div>", { e: u.email || "" }) : "" }));
+    $main.querySelector(".set-g").appendChild(box);
+    $main.querySelectorAll("[data-st]").forEach(function (b) { b.onclick = function () { ui.setSec = b.dataset.st; render(); window.scrollTo(0, 0); }; });
+    var so2 = $main.querySelector("#signOut2"), so3 = $main.querySelector("#signOut"); if (so2 && so3) so2.onclick = function () { so3.click(); }; else if (so2) so2.hidden = true;
   }
 
+  // счёт: то же окно, что у траты и кармана. id = null — новый счёт
+  function accEditSheet(id) {
+    var a = id ? state.accounts.find(function (x) { return x.id === id; }) : { name: "", kind: "cash_flow" }; if (!a) return;
+    var cu0 = E.accCur(a);
+    var sel = function (name, list, cur) { return tpl("<select name='{n}'>{!o}</select>", { n: name, o: list.map(function (x) { return tpl("<option value='{v}'{!s}>{l}</option>", { v: x[0], l: x[1], s: x[0] === cur ? " selected" : "" }); }).join("") }); };
+    var lab = function (list, cur) { return list.filter(function (x) { return x[0] === cur; })[0][1]; };
+    var K = [["cash_flow", "в обращении"], ["info", "для справки"]], C = [["EUR", "€"], ["RUB", "₽ по курсу"], ["USD", "$ по курсу"]], kind0 = a.kind === "info" ? "info" : "cash_flow";
+    modal(tpl("<form class='m-body xf' id='acF'><input class='xf-title' name='n' aria-label='Название счёта' placeholder='Название счёта' value='{name}'>" +
+      "<div class='xf-rows'>{!kind}{!cur}{!from}</div><p class='xf-note' id='acNote'></p>" +
+      "<div class='xf-btns'><button type='submit' class='btn primary xf-go'>{go}</button>{!arch}</div></form>", {
+        name: a.name, go: id ? "Сохранить" : "Добавить", kind: xfRow("Тип", lab(K, kind0), sel("kind", K, kind0)), cur: xfRow("Валюта", lab(C, cu0), sel("cur", C, cu0)),
+        from: xfRow("Считать в Сверке", a.countsFrom ? "с " + xfDate(a.countsFrom) : "всегда", tpl("<input type='date' name='from' value='{v}'>", { v: a.countsFrom || "" })),
+        arch: id ? tpl("<button type='button' class='xf-del xf-arch' data-act='arch'>{t}</button>", { t: a.archived ? "Вернуть" : "В архив" }) : "" }), function (m) {
+      m.classList.add("xf-win");
+      var f = m.querySelector("#acF"), note = m.querySelector("#acNote");
+      m.setAttribute("aria-label", id ? "Счёт" : "Новый счёт");
+      xfBindRows(m);
+      var hint = function () {
+        f.from.parentNode.querySelector(".xf-cl").textContent = f.from.value ? "с " + xfDate(f.from.value) : "всегда";
+        note.textContent = f.kind.value === "info" ? "В сумму «на счетах» не входит — просто видно рядом." :
+          f.cur.value !== "EUR" ? "Остаток пишешь в " + (f.cur.value === "RUB" ? "₽" : "$") + ", в евро переведу по курсу. С даты «Считать в Сверке» счёт переходит сюда из накоплений\u00a0— капитал не меняется." : "Остаток входит в сумму «на счетах».";
+      };
+      f.cur.addEventListener("change", function () {
+        // ₽ / $ без даты — с начала текущей недели, чтобы прошлые недели не пересчитались
+        var wk = E.weekOfDate(E.todayISO());
+        if (f.cur.value !== "EUR" && f.cur.value !== cu0 && !f.from.value && wk) f.from.value = E.genWeeks(wk.year)[wk.idx].from;
+        hint();
+      });
+      f.kind.addEventListener("change", hint); f.from.addEventListener("change", hint); hint();
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var n = f.n.value.trim(); if (!n) { toast("Впиши название счёта"); f.n.focus(); return; }
+        if (!id) { a.id = E.uid("a"); a.sort = Math.max.apply(null, state.accounts.map(function (x) { return x.sort; }).concat([0])) + 1; state.accounts.push(a); }
+        a.name = n; if (f.kind.value !== kind0) a.kind = f.kind.value;
+        if (f.cur.value !== cu0) { if (f.cur.value === "EUR") delete a.cur; else a.cur = f.cur.value; }
+        if ((f.from.value || null) !== (a.countsFrom || null)) a.countsFrom = f.from.value || null;
+        closeModal(); changed(false, id ? "Счёт сохранён" : "Счёт добавлен");
+      };
+      var ar = m.querySelector("[data-act=arch]"); if (ar) ar.onclick = function () { a.archived = !a.archived; closeModal(); changed(false, a.archived ? "Счёт в архиве" : "Вернула счёт"); };
+    });
+  }
   // правка категории в панели: название, группа, валюта, отметки, порядок, архив
   function catEditSheet(id) {
     var c = state.categories.find(function (x) { return x.id === id; }); if (!c) return;

@@ -126,8 +126,9 @@ function pushUndo(item) {
   // уведомление, показанное только что (до сохранения), переезжает в полоску
   var label = item.label || "Изменено";
   if ((label === "Сохранено") && toast.last && Date.now() - toast.last.at < 400) { label = toast.last.msg; document.getElementById("toast").classList.remove("on"); }
+  // всегда одна строка: тексты короткие, до ~25 знаков на телефоне; длинное название обрежется многоточием (15 дек)
   // как в Material: текст · «Отменить» · «×» в самом конце; между кнопками черта и отступ — чтобы не промахнуться
-  el.innerHTML = tpl("<span class='ub-label'>{l}</span>", { l: label }) + "<button type='button' class='ub-undo'>Отменить</button><span class='ub-sep' aria-hidden='true'></span><button type='button' class='ub-x' aria-label='Скрыть'>×</button>";
+  el.innerHTML = tpl("<span class='ub-label' title='{l}'>{l}</span>", { l: label }) + "<button type='button' class='ub-undo'>Отменить</button><span class='ub-sep' aria-hidden='true'></span><button type='button' class='ub-x' aria-label='Скрыть'>×</button>";
   el.querySelector(".ub-undo").onclick = doUndo;
   el.querySelector(".ub-x").onclick = function () { el.classList.remove("on"); };
   pushUndo.at = Date.now();
@@ -404,7 +405,7 @@ function afterRender(route) {
   var g = routeGroup(route), tabs = SUBTABS[g];
   $main.classList.toggle("in-sec", !!tabs && route !== "week" && route !== "log");
   var href = backHref(route);
-  if (href && !(route === "settings" && ui.setSec)) $main.insertAdjacentHTML("afterbegin", tpl("<a class='back-link' href='{0}'>‹ {1}</a>", href));
+  if (href && !(route === "settings" && (ui.setSec || $main.querySelector(".set-g")))) $main.insertAdjacentHTML("afterbegin", tpl("<a class='back-link' href='{0}'>‹ {1}</a>", href));
   if (!tabs || route === "week" || route === "log" || route === "tolog" || route === "other") { $main.classList.remove("in-sec"); return; }
   // год: чипы старых экранов прячем, вместо них — список справа от заголовка
   var firstY = $main.querySelector(".chips [data-year], .chips [data-uy]"), chips = firstY ? Array.prototype.slice.call(firstY.parentNode.querySelectorAll("[data-year], [data-uy]")) : [], ysel = "";
@@ -582,7 +583,7 @@ function activeYears() { return years().filter(function (y) { return !state.year
 function toast(msg) {
   // сразу после изменения сообщение идёт в полоску «Отменить», без второго уведомления
   var ub = document.getElementById("undoBar");
-  if (ub && ub.classList.contains("on") && Date.now() - (pushUndo.at || 0) < 400 && !/^Отменено/.test(msg)) { ub.querySelector("span").textContent = msg; return; }
+  if (ub && ub.classList.contains("on") && Date.now() - (pushUndo.at || 0) < 400 && !/^Отменено/.test(msg)) { var ul = ub.querySelector("span"); ul.textContent = ul.title = msg; return; }
   var t = document.getElementById("toast");
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.appendChild(t); }
   // при открытом окне подсказка — внутри окна (верхний слой), иначе окно её закрывает и кажется, что кнопка «не работает».
@@ -778,21 +779,21 @@ function editCell(year, catId, w) {
   var wk = r.weeks[w], entry = (state.years[year].entries[catId] || {})[w];
   var recCell = E.yearCells(Object.assign({}, state, { years: (function () { var o = {}; o[year] = Object.assign({}, state.years[year], { entries: {} }); return o; })() }), year)[catId][w];
   var raw = entry ? entry.expr : (cell ? (cell.cents / 100).toString() : "");
-  modal(tpl("<form method='dialog' class='m-body' id='cellForm'><h2>{name}</h2><div class='sub'>{wk} · {wim}-я неделя месяца</div>{!rec}" +
-    "<div class='form-grid' style='margin-top:14px'><label class='f' style='grid-column:1/-1'>Сумма или формула{hint}<input type='text' name='expr' autofocus value='{expr}' placeholder='35+20' inputmode='{im}'></label>" +
-    "<label class='f' style='grid-column:1/-1'>Заметка <input type='text' name='note' value='{note}' placeholder='что это было'></label></div><div class='small muted' id='cellPreview' style='margin-top:8px'></div></form>{!move}" +
-    "<div class='m-foot'>{!clear}<span class='spacer'></span><button class='btn ghost' data-act='cancel'>Отмена</button><button class='btn primary' data-act='save'>Сохранить</button></div>", {
-      name: c.name, wk: E.weekTitle(Number(year), w), wim: wk.wim, im: window.matchMedia && matchMedia("(pointer: coarse)").matches ? "text" : "decimal", // телефон: обычная клавиатура — в цифровой нет «+» и «−»
-      hint: c.block === "income" ? "" : " — минус ставить не нужно, «+» — если вернули деньги",
-      expr: numShow(c.block === "income" ? raw : absIfPlain(raw)), note: entry ? entry.note : "",
-      rec: recCell ? tpl("<div class='hint small'>Регулярная трата: <b>{v}</b>. Сумма, вписанная вручную, заменит её в этой неделе.</div>", { v: E.fmt(recCell.cents, { cur: cur(c) }) }) : "",
-      move: "", // перенос и «не было» — в меню ячейки «⋯» (cellMenu), здесь не дублируем (23 ноя)
-      clear: entry ? tpl("<button class='btn ghost danger' data-act='clear'>{t}</button>", { t: recCell ? "Вернуть регулярную" : "Удалить" }) : "" }),
+  // удаление и «вернуть регулярную» — в меню ячейки (cellMenu), здесь только сумма и заметка (15 дек)
+  modal(tpl("<form method='dialog' class='m-body fx' id='cellForm'><h2>{name}</h2><p class='cm-sub'>{wk}{rec}</p>" +
+    "<div class='fx-in'><input type='text' name='expr' autofocus value='{expr}' placeholder='35+20' inputmode='{im}' aria-label='Сумма или формула' aria-describedby='cellPreview'></div><p class='fx-res' id='cellPreview'></p>" +
+    "<div class='fx-in'><input type='text' name='note' value='{note}' placeholder='Заметка: что это было' aria-label='Заметка'></div><button type='submit' class='btn primary xf-go'>Сохранить</button></form>", {
+      name: c.name, wk: shortWeek(year, w), im: window.matchMedia && matchMedia("(pointer: coarse)").matches ? "text" : "decimal", // телефон: обычная клавиатура — в цифровой нет «+» и «−»
+      rec: recCell ? " · регулярная " + E.fmt(Math.abs(recCell.cents), { cur: cur(c) }) : "",
+      expr: numShow(c.block === "income" ? raw : absIfPlain(raw)), note: entry ? entry.note : "" }),
   function (m) {
+    m.classList.add("fx-win");
     var inp = m.querySelector("[name=expr]"), pv = m.querySelector("#cellPreview");
     function preview() {
-      try { var v = E.exprCents(signFor(catId, inp.value)); pv.textContent = v === null ? "" : "= " + E.fmt(v, { cur: cur(c) }); pv.className = "small muted"; }
-      catch (err) { pv.textContent = "Ошибка в формуле: " + err.message; pv.className = "small neg"; }
+      var tip = c.block === "income" ? "Можно формулой: 35+20" : "Можно формулой: 35+20. Вернули деньги — начни с «+».";
+      // итог нужен только у формулы: у простого числа он повторял бы поле
+      try { var v = E.exprCents(signFor(catId, inp.value)); pv.textContent = v === null || /^\s*[-+−]?[\d\s.,]+$/.test(inp.value) ? tip : "= " + E.fmt(v, { cur: cur(c) }); pv.className = "fx-res"; }
+      catch (err) { pv.textContent = "Ошибка в формуле: " + err.message; pv.className = "fx-res neg"; }
     }
     inp.addEventListener("input", preview); preview();
     function doSave() {
@@ -802,12 +803,6 @@ function editCell(year, catId, w) {
       closeModal(); changed();
     }
     m.querySelector("#cellForm").addEventListener("submit", function (e) { e.preventDefault(); doSave(); });
-    m.querySelector("[data-act=save]").onclick = doSave;
-    m.querySelector("[data-act=cancel]").onclick = closeModal;
-    var cl = m.querySelector("[data-act=clear]");
-    if (cl) cl.onclick = function () { E.setEntry(state, year, catId, String(w), ""); closeModal(); changed(); };
-    var mv = m.querySelector("[data-act=move]");
-    if (mv) mv.onclick = function () { moveSkipModal(year, catId, w); };
   });
 }
 
@@ -815,7 +810,7 @@ function editCell(year, catId, w) {
 // ===== Меню ячейки Плана «⋯» (23 ноя) =====
 // Одно место для всех действий с ячейкой: перенести, «не было», копировать / вставить, формула и заметка, удалить.
 // Раньше то же было в трёх местах: полоска под каждой открытой ячейкой (закрывала строку ниже), «Ещё…» и окно в окне «Не потратила».
-// На телефоне окно выезжает снизу (так устроены все окна приложения), на компьютере — по центру. Открывается «⋯» в ячейке
+// На телефоне окно выезжает снизу, на компьютере открывается рядом с ячейкой и не затемняет таблицу (15 дек). Открывается «Меню» в ячейке
 // или правым кликом. ui.cellClip — своя копия суммы (без запроса доступа к буферу), в системный буфер тоже кладём.
 function cellMenu(year, catId, w) {
   if (RO()) { toast("Сейчас открыт чужой бюджет (" + view.name + ") — только просмотр"); return; }
@@ -823,17 +818,20 @@ function cellMenu(year, catId, w) {
   var wk = r.weeks[w], entry = (state.years[year].entries[catId] || {})[w], has = !!(cell && cell.cents), clip = ui.cellClip || null;
   var recCell = entry ? E.yearCells(Object.assign({}, state, { years: (function () { var o = {}; o[year] = Object.assign({}, state.years[year], { entries: {} }); return o; })() }), year)[catId][w] : null;
   var next = E.addDays(wk.to, 1), month = E.addDays(wk.from, 28), canMove = has && c.block !== "savings";
-  var item = function (act, label, sub, cls) { return tpl("<button type='button' class='cm-i{c}' data-cm='{a}'><span>{l}</span>{!s}</button>", { a: act, l: label, c: cls ? " " + cls : "", s: sub ? tpl("<small>{s}</small>", { s: sub }) : "" }); };
-  var html = tpl("<div class='m-body cm'><h2>{n}</h2><p class='small muted cm-sub'>{wk} · {v}</p>", { n: c.name || "", wk: shortWeek(year, w), v: has ? E.fmt(cell.cents, { cur: cur(c) }) : "пусто" });
-  if (canMove) html += "<div class='cm-g'>" + item("next", "На следующую неделю", shortWeek(String(E.weekOfDate(next) ? E.weekOfDate(next).year : year), E.weekOfDate(next) ? E.weekOfDate(next).idx : w)) + // esc-ok: item() собирает через tpl(), next — дата ISO
-    item("month", "Через месяц") + item("date", "На другую дату…") + "<div class='cm-date' hidden><input type='date' id='cmD' value='" + next + "'><button type='button' class='btn sm' data-cm='dateGo'>Перенести</button></div>" + // esc-ok: item() собирает через tpl(), next — дата ISO
-    item("skip", "Не было", "убрать из этой недели") + "</div>"; // esc-ok: item() собирает через tpl(), next — дата ISO
-  html += "<div class='cm-g'>" + (has ? item("copy", "Копировать", E.fmt(Math.abs(cell.cents))) : "") + (clip ? item("paste", "Вставить " + clip.label, "сюда, в " + shortWeek(year, w)) : "") + // esc-ok: item() собирает через tpl(), next — дата ISO
-    item("edit", "Формула и заметка…") + (entry ? item("clear", recCell ? "Вернуть регулярную" : "Удалить", recCell ? "регулярная: " + E.fmt(recCell.cents) : "", recCell ? "" : "danger") : "") + "</div></div>"; // esc-ok: item() собирает через tpl(), next — дата ISO
-  modal(html, function (m) {
+  var item = function (act, label, sub) { return tpl("<button type='button' class='cm-i' data-cm='{a}'><span>{l}</span>{!s}</button>", { a: act, l: label, s: sub ? tpl("<small>{s}</small>", { s: sub }) : "" }); };
+  var nw = E.weekOfDate(next), money = function (v) { return E.fmt(Math.abs(v), { cur: cur(c) }); };
+  var acts = (has ? item("skip", "Убрать из этой недели") : "") + (recCell ? item("clear", "Вернуть регулярную", money(recCell.cents)) : "") + (has ? item("copy", "Копировать") : "") + (clip ? item("paste", "Вставить", clip.label) : "") + item("edit", "Формула и заметка…");
+  modal(tpl("<div class='m-body cm'><h2>{n}</h2><p class='cm-sub'>{wk} · {v}</p>{!mv}<div class='cm-l'>{!l}</div></div>", {
+    n: c.name || "", wk: shortWeek(year, w), v: has ? money(cell.cents) : "пусто",
+    mv: canMove ? tpl("<div class='cm-mv'><span>Перенести</span><div class='cm-chips'><button type='button' data-cm='next'>на {nx}</button><button type='button' data-cm='month'>через месяц</button><button type='button' data-cm='date'>дата…</button></div>" +
+      "<div class='cm-date' hidden><input type='date' id='cmD' value='{d}' aria-label='На какую дату'><button type='button' class='btn sm' data-cm='dateGo'>Перенести</button></div></div>", { nx: nw ? shortWeek(String(nw.year), nw.idx) : "след. неделю", d: next }) : "",
+    // одно «Убрать»: регулярную — только из этой недели, вписанное вручную — совсем
+    l: acts }), function (m) {
+    m.classList.add("cm-win");
+    cellMenuPlace(m, catId, w);
     function moved(res) {
       if (!res) return; if (res.err) { toast(res.err); return; }
-      closeModal(); changed(false, "«" + c.name + "» → " + shortWeek(res.year, res.week)); flashCell(res.year, catId, res.week);
+      closeModal(); changed(false, movedTo(res)); flashCell(res.year, catId, res.week);
     }
     m.querySelectorAll("[data-cm]").forEach(function (b) {
       b.onclick = function () {
@@ -842,7 +840,10 @@ function cellMenu(year, catId, w) {
         if (a === "month") return moved(moveCell(year, catId, w, month));
         if (a === "date") { var d = m.querySelector(".cm-date"); d.hidden = false; b.hidden = true; var di = d.querySelector("input"); di.focus(); try { di.showPicker(); } catch (err) { /* ок */ } return; }
         if (a === "dateGo") return moved(moveCell(year, catId, w, m.querySelector("#cmD").value));
-        if (a === "skip") { skipCell(year, catId, w); closeModal(); changed(false, "«" + c.name + "»: не было, " + shortWeek(year, w)); return; }
+        if (a === "skip") {
+          if (entry && !recCell) E.setEntry(state, year, catId, String(w), ""); else skipCell(year, catId, w);
+          closeModal(); changed(false, "Убрала из этой недели"); return;
+        }
         if (a === "copy") {
           // копируем сумму, не формулу: «155,50», а не «-(120+35,5)»; знак ставит строка, куда вставляешь
           var abs = Math.abs(cell.cents), txt = E.fmt(abs).replace(/ /g, "");
@@ -852,10 +853,25 @@ function cellMenu(year, catId, w) {
         }
         if (a === "paste") { E.setEntry(state, year, catId, String(w), signFor(catId, clip.text)); closeModal(); changed(false, "Вставлено: " + clip.label); flashCell(year, catId, w); return; }
         if (a === "edit") { closeModal(); editCell(year, catId, w); return; }
-        if (a === "clear") { E.setEntry(state, year, catId, String(w), ""); closeModal(); changed(false, recCell ? "Вернула регулярную" : "Удалено"); }
+        if (a === "clear") { E.setEntry(state, year, catId, String(w), ""); closeModal(); changed(false, "Вернула регулярную"); }
       };
     });
   });
+}
+// на компьютере меню встаёт рядом с ячейкой: под ней, а если снизу нет места — над ней; таблицу не двигаем
+function cellMenuPlace(m, catId, w) {
+  var wide = !!(window.matchMedia && matchMedia("(min-width: 821px)").matches), at = null;
+  function put() {
+    var td = document.querySelector("#gridWrap td[data-c='" + catId + "'][data-w='" + w + "']"); if (!td) return false;
+    at = td; td.classList.add("cm-at"); if (!wide) return true;
+    m.classList.add("cm-pop");
+    var r = td.getBoundingClientRect(), h = m.offsetHeight, wd = m.offsetWidth, vh = window.innerHeight, vw = document.documentElement.clientWidth;
+    var top = r.bottom + 6 + h <= vh - 8 ? r.bottom + 6 : r.top - 6 - h >= 8 ? r.top - 6 - h : Math.max(8, vh - h - 8);
+    m.style.left = Math.round(Math.max(8, Math.min(r.right - wd, vw - wd - 8))) + "px"; m.style.top = Math.round(top) + "px";
+    return true;
+  }
+  put(); requestAnimationFrame(function () { if (m.open && m.classList.contains("cm-win")) put(); });
+  m.addEventListener("close", function () { if (at) at.classList.remove("cm-at"); m.style.left = m.style.top = ""; }, { once: true });
 }
 // подсветить ячейку, куда ушла сумма (после переноса / вставки), и показать её
 function flashCell(year, catId, w) {
@@ -900,11 +916,11 @@ function moveSkipModal(y, catId, w, after) {
     function go(iso) {
       var res = moveCell(y, catId, w, iso);
       if (!res) return; if (res.err) { toast(res.err); return; }
-      closeModal(); if (after) after(); changed(); toast("Перенесено на " + shortWeek(res.year, res.week));
+      closeModal(); if (after) after(); changed(); toast(movedTo(res));
     }
     m.querySelectorAll("[data-to]").forEach(function (b) { b.onclick = function () { go(b.dataset.to); }; });
     m.querySelector("#mvGo").onclick = function () { go(m.querySelector("#mvD").value); };
-    m.querySelector("[data-act=skip]").onclick = function () { skipCell(y, catId, w); closeModal(); if (after) after(); changed(); toast("Убрано из " + shortWeek(y, w)); };
+    m.querySelector("[data-act=skip]").onclick = function () { skipCell(y, catId, w); closeModal(); if (after) after(); changed(); toast("Убрала из этой недели"); };
     m.querySelector("[data-act=x]").onclick = closeModal;
   });
 }
@@ -955,6 +971,11 @@ function finishedWeek() {
 }
 // «18 октября» — день из ISO-даты, для подписей «на …» у сумм
 function dayGen(iso) { return Number(iso.slice(8, 10)) + " " + E.MONTHS_GEN[Number(iso.slice(5, 7)) - 1]; }
+// «Перенесла на 1–3 янв» — с коротким месяцем, чтобы плашка «Отменить» осталась в одну строку
+function movedTo(res) {
+  var k = E.genWeeks(Number(res.year))[res.week], a = Number(k.from.slice(8, 10)), b = Number(k.to.slice(8, 10));
+  return "Перенесла на " + (a === b ? a : a + "–" + b) + "\u00a0" + E.MONTHS_SHORT[Number(k.from.slice(5, 7)) - 1];
+}
 function shortWeek(y, w) { return E.weekTitle(Number(y), w).replace(/ \d{4}$/, ""); }
 
 // Период «Неделя / Месяц / Год» с ‹ › — один переключатель для карточек «Анализа» и «Мы».
@@ -1114,8 +1135,8 @@ function spendModal(o) {
       state.settings.lastCat = cid;
       state.settings.recentCats = [cid].concat((state.settings.recentCats || []).filter(function (x) { return x !== cid; })).slice(0, 6);
       closeModal(); if (o.after) o.after(t);
-      if (o.edit) { changed(false, "Запись изменена"); toast("Сохранено · " + catName(cid) + ", " + shortWeek(t.year, t.week)); return; }
-      toast("Добавлено в «" + catName(cid) + "» · " + shortWeek(t.year, t.week)); changed();
+      if (o.edit) { changed(false, "Запись изменена"); toast("Запись изменена"); return; }
+      toast("В «" + catName(cid) + "»"); changed();
     }
     f.onsubmit = function (e) { e.preventDefault(); ok(); };
     m.querySelector("[data-act=ok]").onclick = ok;

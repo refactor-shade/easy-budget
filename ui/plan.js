@@ -60,7 +60,7 @@
       o: ys.map(function (yy) { return tpl("<option value='{y}'{!s}>{y}{a}</option>", { y: yy, s: yy === y ? " selected" : "", a: state.years[yy].archived ? " · архив" : "" }); }).join(""),
       nw: RO() ? "" : tpl("<option value='new'>+ план на {n}</option>", { n: last + 1 }) });
     var html = tpl("<div class='plan-head'><h1>План</h1></div><div class='plan-tools'>{!sw}<span class='spacer'></span>{!sel}</div>", { sw: modeSw, sel: yearSel }) +
-      (mode === "weeks" && !ro ? (window.matchMedia("(max-width: 820px)").matches ? "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить.</p>" : "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить: Enter — вниз, Tab — вправо. С клавиатуры: стрелки — по ячейкам, Enter — изменить. На название строки — переименовать. <span style='color:var(--rec)'>Серым</span> — регулярные, <span style='color:var(--manual)'>синим</span> — вписано вручную.</p>") : "");
+      (mode === "weeks" && !ro ? (window.matchMedia("(max-width: 820px)").matches ? "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить.</p>" : "<p class='small muted plan-hint'>Нажми на ячейку, чтобы изменить. <span style='color:var(--rec)'>Серым</span> — регулярные, <span style='color:var(--manual)'>синим</span> — вписано вручную.</p>") : "");
     if (mode === "months") return yearByMonths(y, r, html);
 
     var head1 = tpl("<tr><th class='sticky'>{y}</th><th class='sticky2'>регулярно</th>", { y: y }), head2 = "<tr><th class='sticky'></th><th class='sticky2'>сумма · недели</th>";
@@ -276,7 +276,7 @@
         if (cents === null) { if (yr.savRecon[w]) { delete yr.savRecon[w][id]; if (!Object.keys(yr.savRecon[w]).length) delete yr.savRecon[w]; } }
         else { yr.savRecon[w] = yr.savRecon[w] || {}; yr.savRecon[w][id] = cents; }
       }
-      changed(false, isAcc ? "Остаток сохранён" : "Сверка накоплений сохранена");
+      changed(false, isAcc ? "Остаток сохранён" : "Накопления сохранены");
       return true;
     }
     bindCellKeys(td, inp, y, finish);
@@ -374,7 +374,7 @@
     var shown = entry ? entry.expr : cell ? String(cell.cents / 100) : "";
     var initial = numShow(isExp ? absIfPlain(shown) : shown);
     var touch = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
-    td.innerHTML = tpl("<span class='cell-ed'><input type='text' inputmode='decimal' value='{v}' aria-label='Сумма; в расходах минус ставить не нужно'><span class='cell-btns'><button type='button' class='cell-more' aria-label='Действия с ячейкой: перенести, не было, копировать, формула' title='Перенести, не было, копировать, формула…'>Меню</button></span></span>", { v: initial });
+    td.innerHTML = tpl("<span class='cell-ed'><input type='text' inputmode='decimal' value='{v}' aria-label='Сумма; в расходах минус ставить не нужно'><span class='cell-btns'><button type='button' class='cell-more' aria-label='Действия с ячейкой: перенести, убрать, копировать, формула' title='Перенести, убрать, копировать, формула…'>Меню</button></span></span>", { v: initial });
     var inp = td.querySelector("input"), done = false;
     inp.focus(); inp.select();
     function finish(saveIt) {
@@ -392,9 +392,9 @@
     // «⋯» в открытой ячейке — меню всех действий (cellMenu в ui/core.js). Раньше под ячейкой сразу всплывала полоска
     // «→ след. неделя · Не было · Ещё…» и закрывала строку ниже — туда, куда переходит Enter (23 ноя).
     var mb = td.querySelector(".cell-more");
-    // кнопки стоят справа от ячейки: у правого края таблицы сдвигаем таблицу, чтобы их не обрезало
+    // кнопка стоит справа от ячейки; у правого края таблицы — слева от неё: таблица не сдвигается (15 дек)
     var gw = td.closest(".grid-wrap"), grp = td.querySelector(".cell-btns");
-    if (gw) { var br = grp.getBoundingClientRect(), gr = gw.getBoundingClientRect(); if (br.right > gr.right - 4) gw.scrollLeft += br.right - gr.right + 8; }
+    if (gw && grp.getBoundingClientRect().right > gw.getBoundingClientRect().right - 4) grp.classList.add("left");
     mb.onmousedown = function (e) { e.preventDefault(); }; // поле не теряет фокус до нажатия
     mb.onclick = function (e) { e.stopPropagation(); finish(true); cellMenu(y, catId, w); };
     bindCellKeys(td, inp, y, finish);
@@ -530,9 +530,11 @@
                 miss: debt.miss.length ? " · без " + debt.miss.join(", ") + " — нет курса" : "",
                 sum: E.fmt(debt.cents, { dec: 0, plus: true }), al: "Вписать долг из «Общих» на " + (debtOn ? dayGen(debtTo) : "сегодня") + ": " + debt.who + (debt.miss.length ? ", без " + debt.miss.join(", ") + " — нет курса" : "") }) : "" });
       };
+      // на компьютере две колонки: слева остатки, справа итог — он виден всё время (15 дек)
       html += "<p class='small muted rc-hint'>Впиши остатки на счетах. Можно формулой: 2000+200</p>";
       if (!weekDone(y, w)) html += "<div class='hint' style='margin:0 0 12px'>Неделя ещё идёт — траты могут прийти до её конца." +
         (fwk && !(fwk.year === y && fwk.week === w) ? tpl(" <button class='btn sm' id='toDone'>К неделе {w}</button>", { w: shortWeek(fwk.year, fwk.week) }) : "") + "</div>";
+      html += "<div class='rs2'><div class='rs2-l'>";
       // «Прочее (по таблице)» — служебный счёт из импорта: только в неделях, где в нём уже есть сумма
       html += tpl("<form id='recForm' class='card rc-list'>{!rows}</form>", { rows: flow.filter(function (a) { return !/\(по таблице\)/i.test(a.name) || rec[a.id]; }).map(accRow).join("") });
       var savOpen = Object.keys(srec).length > 0;
@@ -544,7 +546,7 @@
           n: cr.name, calc: E.fmt(rnd(r.rows[cr.key][w]), { dec: 0 }), k: cr.key, v: typed && typed["savForm:" + cr.key] !== undefined ? typed["savForm:" + cr.key] : srec[cr.key] !== undefined ? srec[cr.key] / 100 : "" });
       });
       html += "</form></details>" + (hasRec ? "<button class='linkish rc-clear' id='recClear'>Очистить неделю</button>" : "") +
-        "<div class='rc-bar'><div id='recResult'></div><button class='btn primary rc-save' id='recNext'>Дальше</button></div>";
+        "</div><div class='rs2-r'><div class='rc-bar'><div id='recResult'></div><button class='btn primary rc-save' id='recNext'>Дальше</button></div></div></div>";
     }
 
     // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — предлагаем обновить (23 ноя)
@@ -562,16 +564,19 @@
     if (step === 2) {
       var d = r.diff[w], before = ui.recBefore && ui.recBefore.key === y + ":" + w ? ui.recBefore.diff : null;
       var wasP = before !== null && before !== d ? tpl("<p class='small muted rs-was'>до правок {v}</p>", { v: eur(rnd(before), { plus: true }) }) : "";
+      // телефон: разница → что проверить → кнопки; компьютер: проверка слева, разница и кнопки справа (15 дек)
+      html += "<div class='rs2 rs2-chk'><div class='rs2-h'>";
+      var l0;
       if (d >= lim && d <= -lim) {
         html += diffHero(r.fact[w], r.obr[w], d, "", "Всё сходится :)", wasP);
         // список плановых трат остаётся: после переноса одной можно проверить остальные
-        html += unspentCard(y, w, "Что из плана не потратила?");
+        l0 = unspentCard(y, w, "Что из плана не потратила?");
       } else if (d > 0) {
-        html += diffHero(r.fact[w], r.obr[w], d, "", "Что-то не потратила или пришёл доход?", wasP) + unspentCard(y, w, "Что из плана не потратила?") + phraseCard("income");
+        html += diffHero(r.fact[w], r.obr[w], d, "", "Что-то не потратила или пришёл доход?", wasP); l0 = unspentCard(y, w, "Что из плана не потратила?") + phraseCard("income");
       } else {
-        html += diffHero(r.fact[w], r.obr[w], d, "", "Проверь выписку за неделю.", wasP) + cashNotInPlanCard(y, w) + phraseCard("spend") + unspentCard(y, w, "А что из плана не потратила?");
+        html += diffHero(r.fact[w], r.obr[w], d, "", "Проверь выписку за неделю.", wasP); l0 = cashNotInPlanCard(y, w) + phraseCard("spend") + unspentCard(y, w, "А что из плана не потратила?");
       }
-      html += "<div class='rs-foot'><button type='button' class='btn ghost' data-step='1'>‹ к остаткам</button><button type='button' class='btn primary' id='recDone'>Завершить</button></div>";
+      html += "</div>" + (l0 ? "<div class='rs2-l'>" + l0 + "</div>" : "") + "<div class='rs2-f'><div class='rs-foot'><button type='button' class='btn ghost' data-step='1'>‹ к остаткам</button><button type='button' class='btn primary' id='recDone'>Завершить</button></div></div></div>"; // esc-ok: карточки собраны через tpl()
     }
 
     // ---- шаг 3: итог, карта сверок за год, последние сверки ----
@@ -593,9 +598,9 @@
         left += "<div class='card rs-sum'><h2>Неделя ещё идёт</h2><div class='row'><button type='button' class='btn primary' data-step='1'>Сверить сейчас</button>" +
           (fwk && !(fwk.year === y && fwk.week === w) ? tpl("<button type='button' class='btn' id='toDone'>К неделе {w}</button>", { w: shortWeek(fwk.year, fwk.week) }) : "") + "</div></div>";
       }
-      left += tpl("<div class='card rs-cal'><h2>Сверки {y}</h2>{!cal}</div>", { y: y, cal: Home.reconCalendar(y, false, w) });
+      right += tpl("<div class='card rs-cal'><h2>Сверки {y}</h2>{!cal}</div>", { y: y, cal: Home.reconCalendar(y, false, w) });
       var reps = RO() ? [] : repeatsFor(y);
-      if (reps.length) left += tpl("<div class='card rc-help repeat-card'><button type='button' class='rp-x' id='rcRepNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>Нашла {n} {w}</h2><p class='small muted rp-sub'>Если сделать их регулярными, план следующего года заполнится сам.</p><a class='btn' href='#recurring'>Посмотреть в «Регулярных» ›</a></div>",
+      if (reps.length) right += tpl("<div class='card rc-help repeat-card'><button type='button' class='rp-x' id='rcRepNo' aria-label='Не предлагать' title='Не предлагать'>×</button><h2>Нашла {n} {w}</h2><p class='small muted rp-sub'>Если сделать их регулярными, план следующего года заполнится сам.</p><a class='btn' href='#recurring'>Посмотреть в «Регулярных» ›</a></div>",
         { n: reps.length, w: plural(reps.length, "повторяющуюся трату", "повторяющиеся траты", "повторяющихся трат") });
       var hist = [];
       activeYears().forEach(function (yy) {
@@ -637,7 +642,7 @@
     // «Оставить как есть» — запоминаем новую цифру и больше про неё не спрашиваем; поменяется ещё раз — спросим снова
     var rdn = $main.querySelector("#recDriftNo"); if (rdn) rdn.onclick = function () {
       drift.forEach(function (x) { rec[x.a.id].srcOk = x.now; });
-      changed(false, "Хорошо, оставила как есть");
+      changed(false, "Оставила как есть");
     };
     var rrn = $main.querySelector("#rcRepNo"); if (rrn) rrn.onclick = function () { repeatsNo(y, repeatsFor(y)); changed(); toast("Больше не предлагаю"); };
 
@@ -738,7 +743,7 @@
           var note = ph.words.filter(function (x, i) { return !ci || i !== ci.used; }).join(" ");
           var dd = ph.date && E.weekOfDate(ph.date) && E.weekOfDate(ph.date).idx === w ? ph.date : wk.from, wk2 = E.weekOfDate(dd);
           addToCell(String(wk2.year), cat, wk2.idx, String(ph.cents / 100), note, { src: "recon", date: dd });
-          toast((inc ? "+" : "") + E.fmt(ph.cents, { cur: "€" }) + " → «" + catName(cat) + "», " + shortWeek(String(wk2.year), wk2.idx)); changed();
+          toast((inc ? "+" : "") + E.fmt(ph.cents, { cur: "€" }) + " → «" + catName(cat) + "»"); changed();
         };
       });
       var ra = $main.querySelector("#recAdd"); if (ra) ra.onclick = function () { spendModal({ date: wk.from, envOver: true, after: function () { ui.recWeek = { year: y, week: w }; ui.recStep = 2; } }); };
@@ -747,7 +752,7 @@
       var rm = $main.querySelector(".rs-more"); if (rm) rm.ontoggle = function () { ui.recUnspOpen = rm.open; };
       $main.querySelector("#recDone").onclick = function () {
         ui.recStep = 3; window.scrollTo(0, 0);
-        if (inDraft()) finishDraft("Сверка за " + shortWeek(y, w) + (myState.recDraft.editing ? " обновлена" : " сохранена"));
+        if (inDraft()) finishDraft("Сверка " + (myState.recDraft.editing ? "обновлена" : "сохранена"));
         else render();
       };
     }
@@ -976,7 +981,7 @@
     if (cands.length) {
       // на кнопке — сколько отмечено
       $main.querySelectorAll("[data-rp]").forEach(function (b) { b.onchange = function () { $main.querySelector("#rpGo").textContent = "Сделать регулярными: " + $main.querySelectorAll("[data-rp]:checked").length; }; });
-      var noAll = function () { repeatsNo(y, cands); changed(); toast("Больше не предлагаю — в плане ничего не поменялось"); };
+      var noAll = function () { repeatsNo(y, cands); changed(); toast("Больше не предлагаю"); };
       $main.querySelector("#rpNo").onclick = noAll;
       var ra = $main.querySelector("#rpAll"); if (ra) ra.onclick = function () { ui.rpAll = true; $main.querySelector(".repeat-list").classList.remove("cut"); ra.remove(); };
       $main.querySelectorAll("[data-rpno]").forEach(function (b) { b.onclick = function () { repeatsNo(y, [cands[Number(b.dataset.rpno)]]); changed(); }; });
@@ -985,7 +990,7 @@
         if (!picked.length) { toast("Отметь хотя бы одну"); return; }
         var done = 0, skipped = 0;
         picked.forEach(function (c) { if (E.applyRepeat(state, y, c)) done++; else skipped++; });
-        changed(); toast("Готово: " + done + " теперь регулярные, план не изменился" + (skipped ? ". Пропущено " + skipped + " — суммы бы сдвинулись" : ""));
+        changed(); toast("Регулярные: " + done + (skipped ? " из " + (done + skipped) : ""));
       };
     }
     $main.querySelector("#rgAdd").onclick = function () { ruleSheet(y, null, null); };
@@ -1091,7 +1096,7 @@
           var st = m.querySelector("#rsStop").value; if (!st) { toast("Выбери месяц"); return; }
           var whole = st <= (ru.from || y + "-01-01");
           if (whole) yr.recurring = yr.recurring.filter(function (x) { return x.id !== ru.id; }); else ru.to = E.addDays(st, -1);
-          closeModal(); changed(); toast("«" + catName(ru.catId) + "» — " + (whole ? "в " + y + " больше нет" : "с " + E.MONTHS_GEN[Number(st.slice(5, 7)) - 1] + " больше нет"));
+          closeModal(); changed(); toast(whole ? "Убрала из " + y + " года" : "Убрала с " + E.MONTHS_GEN[Number(st.slice(5, 7)) - 1]);
           if (carry) offerCarry(y, before, []); return;
         }
         read(m);
@@ -1112,7 +1117,7 @@
         if (isNew) yr.recurring.push(rule);
         E.trimOverlaps(state, y, rule);
         if (isNew) state.settings.lastCat = d.catId;
-        closeModal(); changed(); toast(isNew ? "«" + catName(d.catId) + "» добавлена" : "Сохранено");
+        closeModal(); changed(); toast(isNew ? "Регулярная добавлена" : "Сохранено");
         if (carry) offerCarry(y, before, [rule]);
       };
     });
@@ -1125,7 +1130,7 @@
       if (!n) return;
       var inBlock = state.categories.filter(function (c) { return c.block === bl; });
       state.categories.push({ id: E.uid("c"), name: n, block: bl, currency: "EUR", mandatory: false, link: null, sort: inBlock.length ? Math.max.apply(null, inBlock.map(function (c) { return c.sort; })) + 0.01 : 999, archived: false });
-      ui.planOpen = ui.planOpen || {}; ui.planOpen[bl] = true; changed(); toast("Строка «" + n + "» добавлена");
+      ui.planOpen = ui.planOpen || {}; ui.planOpen[bl] = true; changed(); toast("Строка добавлена");
     }, "например, Подарки");
   }
 
