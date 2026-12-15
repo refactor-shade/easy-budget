@@ -265,9 +265,33 @@
   // =====================================================================
   // Облако: Supabase (вход по коду из письма, RLS на сервере)
   // =====================================================================
+  // Чтение из облака с ограничением по времени. Бывает, что запрос ушёл, а ответа нет совсем: без ограничения
+  // приложение навсегда оставалось на «Загружаю…» (15 дек). Ждём 6 секунд и пробуем ещё раз; снова тишина — ошибка «timeout»,
+  // дальше как без сети: открывается копия с этого устройства. Запись и вход не обрываем: сервер мог их уже принять.
+  var READ_WAIT = 6000, quietAt = 0;
+  function readFetch(url, opt) {
+    opt = opt || {};
+    var method = String(opt.method || "GET").toUpperCase(), path = String(url && url.url || url);
+    var safe = /\/rest\/v1\//.test(path) && (method === "GET" || method === "HEAD" || /\/rpc\/claim_invites(\?|$)/.test(path));
+    if (!safe || !root.AbortController) return root.fetch(url, opt);
+    function attempt(wait) {
+      var ctl = new AbortController(), late = false, t = setTimeout(function () { late = true; ctl.abort(); }, wait);
+      if (opt.signal) { if (opt.signal.aborted) ctl.abort(); else opt.signal.addEventListener("abort", function () { ctl.abort(); }); }
+      return root.fetch(url, Object.assign({}, opt, { signal: ctl.signal })).then(function (r) { clearTimeout(t); quietAt = 0; return r; },
+        function (e) { clearTimeout(t); if (late) throw new Error("timeout"); throw e; });
+    }
+    // облако только что молчало дважды — остальные запросы не ждут так же долго
+    if (quietAt && Date.now() - quietAt < 30000) return attempt(READ_WAIT / 2);
+    return attempt(READ_WAIT).catch(function (e) {
+      if (e.message !== "timeout") throw e;
+      return attempt(READ_WAIT).catch(function (e2) { if (e2.message === "timeout") quietAt = Date.now(); throw e2; });
+    });
+  }
+
   function CloudStore() {
     var sb = root.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: readFetch },
     });
     var me = null, version = 0, channel = null, lastServer = null; // lastServer — последняя версия, совпадающая с облаком (база для слияния)
     function must(res) { if (res.error) throw res.error; return res.data; }

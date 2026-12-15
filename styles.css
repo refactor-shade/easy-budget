@@ -305,28 +305,6 @@ details summary { cursor: pointer; color: var(--ink-2); font-weight: 600; paddin
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .sheet-head .save { color: var(--accent); font-weight: 600; }
-.sheet-body { padding: 18px 22px 24px; }
-.with { color: var(--ink-2); margin-bottom: 18px; }
-.big-field { display: flex; align-items: center; gap: 12px; margin: 14px auto; max-width: 420px; }
-.big-field .ic { width: 46px; height: 46px; border: 1px solid var(--line-strong); border-radius: 10px; display: grid; place-items: center; font-size: 20px; flex: none; box-shadow: 0 2px 0 var(--line); }
-.big-field input { flex: 1; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0; font-size: 22px; padding: 6px 2px; background: transparent; min-width: 0; }
-.big-field input:focus { outline: none; border-bottom-color: var(--accent); }
-.big-field.amount input { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.big-field select { width: 84px; height: 46px; font-size: 16px; flex: none; padding-right: 22px; }
-.center { text-align: center; }
-.split-pill { margin: 12px auto 18px; box-shadow: 0 2px 0 var(--line); font-size: 15px; }
-.sheet-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
-@media (max-width: 520px) { .sheet-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.sheet-meta select, .sheet-meta input { width: 100%; min-width: 0; }
-.opt { display: flex; width: 100%; justify-content: space-between; align-items: center; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--line); padding: 14px 6px; cursor: pointer; line-height: 1.5; }
-.opt:hover { background: var(--surface-2); }
-.opt .check { color: var(--accent); font-size: 20px; }
-.modes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 10px; }
-.modes button { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px; padding: 10px 0; font-weight: 600; cursor: pointer; }
-.modes button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.person { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); gap: 10px; }
-.person input { width: 96px; text-align: right; font-size: 17px; }
-.split-foot { text-align: center; padding: 16px 0 4px; font-weight: 600; }
 td.open { cursor: pointer; }
 td.open:hover { text-decoration: underline; }
 .fab { display: none; }
@@ -1883,8 +1861,8 @@ h2 { font: 600 22px/1.2 var(--serif); letter-spacing: -.005em; }
 
 /* поля */
 input:not([type]), input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=month], select, textarea {
-  border-color: transparent; background: var(--surface-2); border-radius: 14px; padding: 10px 12px; }
-input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: none; background: var(--surface); }
+  border-color: transparent; background-color: var(--surface-2); border-radius: 14px; padding: 10px 12px; } /* background-color, не background: иначе у списков пропадает стрелка */
+input:focus, select:focus, textarea:focus { border-color: var(--ink); outline: none; background-color: var(--surface); }
 .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* меню */
@@ -2616,3 +2594,55 @@ table.g.g-months.gfit thead tr:last-child th:last-child:not(.sticky) { scroll-sn
 .an-plansw[aria-checked="true"] i { background: var(--accent); }
 .an-plansw[aria-checked="true"] i::after { transform: translateX(14px); }
 @media (prefers-reduced-motion: reduce) { .an-plansw i, .an-plansw i::after { transition: none; } }
+
+/* ---------- окно записи: общая трата и наличка (макет утверждён 15 дек) ----------
+   просмотр: что это 25 → сумма 52 → когда и где 16 → кто кому должен 26 → «Изменить» / «Удалить». Правка — те же места, но полями */
+.modal:focus, .modal:focus-visible { outline: none; }
+.cb-more { text-decoration: none; }
+@media (min-width: 821px) { .modal.xf-win { width: 440px; } }
+@media (max-width: 820px) {
+  dialog.modal.xf-win .m-body { max-height: 92dvh; }
+  dialog.modal.xf-win.xf-typing[open] { height: calc(100dvh - 44px); max-height: none; }
+}
+.modal .xf { padding: 28px 24px calc(20px + env(safe-area-inset-bottom)); font-size: 16px; line-height: 1.45; }
+.modal .xf h2 { margin: 0; padding-right: 40px; font: 600 25px/1.2 var(--serif); overflow-wrap: anywhere; }
+.xf-sum { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 8px; font: 300 52px/1.1 var(--numf); letter-spacing: -.02em; white-space: nowrap; }
+.xf-cur { font-size: 30px; color: var(--muted); }
+.xf-meta { margin: 0; color: var(--muted); }
+p.xf-meta + p.xf-meta { margin-top: 4px; }
+.xf-debt { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.xf-debt b { font: 400 26px/1.15 var(--numf); white-space: nowrap; }
+.xf-debt.owe b { color: var(--owe); } .xf-debt.lent b { color: var(--pos); }
+.xf-btns { display: flex; gap: 10px; margin-top: 28px; }
+.modal .xf .xf-go { flex: 1; height: 52px; border-radius: 999px; font-size: 16px; }
+.xf-del { min-height: 52px; padding: 0 22px; border: 0; border-radius: 999px; background: none; font: 500 16px var(--font); color: var(--neg); cursor: pointer; }
+.modal .xf .xf-title, .modal .xf .xf-sum input, .modal .xf .xf-notein { padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); outline: none; }
+.modal .xf .xf-title { display: block; width: calc(100% - 40px); height: 42px; border-bottom: 1px solid var(--line-strong); font: 600 25px/1.2 var(--serif) !important; }
+.xf-sum.ed { border-bottom: 1px solid var(--line-strong); padding-bottom: 4px; cursor: text; }
+.modal .xf .xf-sum input { flex: none; max-width: 85%; height: 60px; font: 300 52px/60px var(--numf) !important; letter-spacing: -.02em; }
+.modal .xf .xf-title:focus, .xf-sum.ed:focus-within { border-bottom-color: var(--accent); }
+.xf-rows { margin-top: 12px; }
+.xf-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 50px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: 400 16px/1.3 var(--font); color: var(--ink); text-align: left; cursor: pointer; }
+.xf-row > span:first-child { flex: none; color: var(--muted); }
+.xf-row > span:nth-child(2) { min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xf-row select, .xf-row input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.xf-row input[type=date]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.xf-row:has(select:focus-visible, input[type=date]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.modal .xf .xf-notein { flex: 1; min-width: 0; height: 44px; text-align: right; }
+.modal .xf [hidden] { display: none; }
+.xf-ppl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.xf-ppl label { min-width: 0; font-size: 14px; color: var(--muted); }
+.xf-val { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.xf-val i { font-style: normal; font-size: 16px; }
+.modal .xf .xf-val input { color: var(--ink); flex: 1; min-width: 0; width: 100%; height: 44px; }
+.xf-res { margin: 8px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.xf-res.err { color: var(--neg); }
+.xf-note { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+/* Главная: «Наличка» — заголовок и вход справа, под ними сумма, как в «Сверках» и внутри раздела */
+.hm-cash .hm-mid { display: block; margin-top: 6px; }
+/* «Наши финансы»: три колонки чисел помещаются на телефоне */
+.an-fam .tbl-wrap { border: 0; border-radius: 0; box-shadow: none; background: none; overflow: visible; }
+.an-fam .an-tbl th:not(:first-child), .an-fam .an-tbl td:not(:first-child) { padding-left: 14px; white-space: nowrap; }
+.an-fam .an-tbl th { max-width: 92px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.an-fam .an-tbl td { vertical-align: top; }
+.an-fam .an-btn2 { margin-top: 16px; }

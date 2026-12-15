@@ -200,6 +200,7 @@ function start() {
         "Пока не было связи, бюджет изменили на другом устройстве. Взяла свежую версию, а твои изменения сохранила в резервных копиях (Настройки)");
     }
   }).catch(function (err) {
+    if (/timeout/.test(err.message)) return offerReload("Облако не отвечает. Данные на месте — попробуй обновить страницу.");
     $main.innerHTML = tpl("<div class='alert'>Не удалось загрузить: {m}</div>", { m: err.message });
   });
 }
@@ -236,6 +237,17 @@ document.addEventListener("mousemove", function (e) {
   if (y + h > window.innerHeight - 8) y = e.clientY - h - 14;
   $tip.style.left = x + "px"; $tip.style.top = y + "px";
 });
+
+function offerReload(text) {
+  $main.innerHTML = tpl("<p class='loading'>{t}</p><button type='button' class='btn' id='loadAgain'>Обновить</button>", { t: text });
+  document.getElementById("loadAgain").onclick = function () { location.reload(); };
+}
+// загрузка затянулась — не оставляем на «Загружаю…» без выхода
+setTimeout(function () {
+  var p = $main.querySelector("p.loading");
+  if (!p || myState) return;
+  offerReload("Дольше обычного. Данные на месте — попробуй обновить страницу.");
+}, 10000);
 
 Store.init().then(function (r) {
   if (!r.user) return showLogin();
