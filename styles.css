@@ -3014,6 +3014,6 @@ button.back-link { padding: 0; border: 0; background: none; color: var(--accent)
 @media (max-width: 999px) { .q:not(.open) .q-d, .q.open .q-h, .q.open .q-left { display: none; } .q.open .q-d { margin-top: 8px; } }
 @media (min-width: 1000px) {
   .q-back { display: none !important; } .q-pick { display: none; } .q-sum { justify-content: flex-start; gap: 20px; } .q-cnt { margin-bottom: 18px; }
-  .q-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .q-oth ~ * { justify-items: start; } .q-d { position: sticky; top: 24px; }
+  .q-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .q-all { justify-items: start; } .q-d { position: sticky; top: 24px; }
   .q-r.on { margin: 0 -12px; padding: 0 12px; border-radius: 18px; border-color: transparent; background: var(--bg); } .q-r.on + .q-r, .q-r.on + .q-pick + .q-r { border-color: transparent; } .q-r.on .q-b2 { background: var(--surface); }
 }
