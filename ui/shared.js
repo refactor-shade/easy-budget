@@ -472,24 +472,37 @@
         b4 += hr + tpl("<h3>Кто платил за общее в {y}</h3><div class='ut-bar' style='margin-top:12px'><i style='width:{a}%'></i><i style='width:{b}%'></i></div><div class='ut-leg'><span><b class='d1'>●</b> ты {a}%</span><span><b class='d2'>●</b> {p} {b}%</span></div>" +
           "<p class='an-note'>Ты заплатила {vm}, {p} — {vp}. Это кто платил, а не кто больше вложил: разницу выравнивает долг.</p>", { y: y, a: pp, b: 100 - pp, p: pName, vm: eur(rnd(pMe2)), vp: eur(rnd(pAll2 - pMe2)) });
       }
+      // траты не пополам — про расчёты, а не про перемены; смотрим последние 90 дней
+      var oddC = curY ? window.BudgetInsights.together(sh.expenses, { today: today, learned: sh.learned, partnerName: pName, toLog: 0, toEur: toE }).improve.find(function (c) { return c.id === "split"; }) : null;
+      if (oddC) b4 += hr + tpl("<div class='it-line'><b>{h}</b><p>{p}</p><button type='button' class='btn' data-iact='{a}'>{l}</button></div>", { h: oddC.h, p: oddC.p, a: oddC.act, l: oddC.actLabel });
       out4 = chap("rs", "Расчёты между нами", lead4, b4);
     }
 
     // «Общие траты есть в плане?» здесь не повторяем — это экран «Общие траты в личном плане»
 
-    // ---- 6. выводы про нас: по одному — что получилось, что улучшить, шаг ----
-    var out6 = "";
-    if (sh) {
-      var tres = window.BudgetInsights.together(sh.expenses, { today: today, learned: sh.learned, partnerName: pName, toLog: toLogCount(), toEur: toE });
-      // без повторов: долг, траты в месяц, кто платил и сверка с планом — уже в главах выше
-      var SKIP = { bal: 1, total: 1, payer: 1, tolog: 1, neutral: 1 }, keep = function (c) { return !SKIP[c.id]; };
-      var items = tres.improve.filter(keep).slice(0, 2).concat(tres.good.filter(keep).slice(0, 2));
-      if (items.length) out6 = chap("vy", "Что изменилось", "", items.map(function (c) {
-        return tpl("<div class='it-line'><b>{h}</b><p>{p}</p>{!act}</div>", { h: c.h, p: c.p || "",
-          act: c.act ? tpl("<button type='button' class='btn' data-iact='{a}'>{l}</button>", { a: c.act, l: c.actLabel || "Открыть" }) : "" });
-      }).join(""));
+    // ---- 6. что изменилось: те же месяцы прошлого года, два коротких списка, «было» и «стало» сразу на виду ----
+    var out6 = "", mCh = Math.min(12, nowIdx);
+    if (sh && mCh > 0) {
+      var cA = {}, cB = {}, mB = {}, nB = 0;
+      spendEx.forEach(function (e) {
+        var yy = e.date.slice(0, 4), c = catKey(e); if ((yy !== y && yy !== prevY) || Number(e.date.slice(5, 7)) > mCh) return;
+        if (yy === prevY && !mB[e.date.slice(5, 7)]) { mB[e.date.slice(5, 7)] = 1; nB++; }
+        if (c === "Прочее" || c === "Сводные суммы") return;
+        var o = yy === y ? cA : cB; o[c] = (o[c] || 0) + toE(e);
+      });
+      // заметная перемена: от 100 € и от 15%, как в «Анализе»
+      var chg = Object.keys(Object.assign({}, cA, cB)).map(function (c) { return { c: c, a: cA[c] || 0, b: cB[c] || 0, d: (cA[c] || 0) - (cB[c] || 0) }; }).filter(function (x) { return Math.abs(x.d) >= 10000 && Math.abs(x.d) >= x.b * 0.15; });
+      var chL = function (h, sign) {
+        var l = chg.filter(function (x) { return x.d * sign > 0; }).sort(function (p, q) { return Math.abs(q.d) - Math.abs(p.d); }).slice(0, 4);
+        return !l.length ? "" : tpl("<h3>{h}</h3><ul class='us-chg'>{!r}</ul>", { h: h, r: l.map(function (x) {
+          return tpl("<li>{!ic}<b>{n}</b><span class='num'>{v}</span><small><span>{t}</span> <span>{t2}</span></small></li>", { ic: catIcon(x.c), n: catLabel(x.c), v: eur(rnd(x.d), { plus: true }),
+            t: x.b ? "было " + eur(rnd(x.b)) + "," : "в " + prevY + " не было,", t2: x.a ? "стало " + eur(rnd(x.a)) : "в " + y + " не было" }); }).join("") });
+      };
+      var bUp = chL("Тратим больше", 1), bDn = chL("Тратим меньше", -1);
+      // прошлый год внесён не целиком — сравнение было бы неправдой, раздела нет
+      if (nB >= Math.max(1, mCh - 1)) out6 = chap("vy", "Что изменилось с " + prevY + " года", mCh === 12 ? "Сравниваю годы целиком." : mCh === 1 ? "Сравниваю январь с январём." : "Сравниваю январь\u00a0— " + E.MONTHS[mCh - 1] + " с теми же месяцами.", bUp + (bUp && bDn ? hr : "") + bDn);
     }
-    html += "<div class='us-g'><div>" + out1 + out4 + "</div><div>" + out2 + out3 + out6 + "</div></div>"; // esc-ok: главы собраны через chap() и tpl()
+    html += "<div class='us-g'><div>" + out1 + out4 + out6 + "</div><div>" + out2 + out3 + "</div></div>"; // esc-ok: главы собраны через chap() и tpl()
     if (ui.us && ui.us.level === "full") html += "<div class='section row'><button class='btn' id='openPartner'>Открыть её бюджет целиком</button></div>";
     html += "<p class='an-foot'>Суммы в €. Общие траты — целиком, обе доли.</p>";
     $main.innerHTML = html;
