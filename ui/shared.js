@@ -490,17 +490,20 @@
         if (c === "Прочее" || c === "Сводные суммы") return;
         var o = yy === y ? cA : cB; o[c] = (o[c] || 0) + toE(e);
       });
+      // часть прошлого года лежит в «Прочем»: говорим об этом одной фразой, разбирать старое не просим,
+      // а категории, которых там не записано, не сравниваем — траты могли остаться в «Прочем»
+      var othB = spendEx.reduce(function (t, e) { return e.date.slice(0, 4) === prevY && Number(e.date.slice(5, 7)) <= mCh && catKey(e) === "Прочее" ? t + toE(e) : t; }, 0), rough = othB >= 10000;
       // заметная перемена: от 100 € и от 15%, как в «Анализе»
-      var chg = Object.keys(Object.assign({}, cA, cB)).map(function (c) { return { c: c, a: cA[c] || 0, b: cB[c] || 0, d: (cA[c] || 0) - (cB[c] || 0) }; }).filter(function (x) { return Math.abs(x.d) >= 10000 && Math.abs(x.d) >= x.b * 0.15; });
+      var chg = Object.keys(Object.assign({}, cA, cB)).map(function (c) { return { c: c, a: cA[c] || 0, b: cB[c] || 0, d: (cA[c] || 0) - (cB[c] || 0) }; }).filter(function (x) { return Math.abs(x.d) >= 10000 && Math.abs(x.d) >= x.b * 0.15 && (x.b || !rough); });
       var chL = function (h, sign) {
         var l = chg.filter(function (x) { return x.d * sign > 0; }).sort(function (p, q) { return Math.abs(q.d) - Math.abs(p.d); }).slice(0, 4);
         return !l.length ? "" : tpl("<h3>{h}</h3><ul class='us-chg'>{!r}</ul>", { h: h, r: l.map(function (x) {
           return tpl("<li>{!ic}<b>{n}</b><span class='num'>{v}</span><small><span>{t}</span> <span>{t2}</span></small></li>", { ic: catIcon(x.c), n: catLabel(x.c), v: eur(rnd(x.d), { plus: true }),
-            t: x.b ? "было " + eur(rnd(x.b)) + "," : "в " + prevY + " не было,", t2: x.a ? "стало " + eur(rnd(x.a)) : "в " + y + " не было" }); }).join("") });
+            t: x.b ? "было " + eur(rnd(x.b)) + "," : "в " + prevY + " не записано,", t2: x.a ? "стало " + eur(rnd(x.a)) : "в " + y + " не записано" }); }).join("") });
       };
       var bUp = chL("Тратим больше", 1), bDn = chL("Тратим меньше", -1);
       // прошлый год внесён не целиком — сравнение было бы неправдой, раздела нет
-      if (nB >= Math.max(1, mCh - 1)) out6 = chap("vy", "Что изменилось с " + prevY + " года", mCh === 12 ? "Сравниваю годы целиком." : mCh === 1 ? "Сравниваю январь с январём." : "Сравниваю январь\u00a0— " + E.MONTHS[mCh - 1] + " с теми же месяцами.", bUp + (bUp && bDn ? hr : "") + bDn);
+      if (nB >= Math.max(1, mCh - 1)) out6 = chap("vy", "Что изменилось с " + prevY + " года", (mCh === 12 ? "Сравниваю годы целиком." : mCh === 1 ? "Сравниваю январь с январём." : "Сравниваю январь\u00a0— " + E.MONTHS[mCh - 1] + " с теми же месяцами.") + (rough ? " Примерно: за " + prevY + " год " + eur(rnd(othB)) + " остались в «Прочем»." : ""), bUp + (bUp && bDn ? hr : "") + bDn);
     }
     html += "<div class='us-g'><div>" + out1 + out4 + out6 + "</div><div>" + out2 + out3 + "</div></div>"; // esc-ok: главы собраны через chap() и tpl()
     if (ui.us && ui.us.level === "full") html += "<div class='section row'><button class='btn' id='openPartner'>Открыть её бюджет целиком</button></div>";
