@@ -208,7 +208,7 @@
         else info.push({ id: "coverage", ic: "⇄", rank: 37, h: "Еда и развлечения: общие — " + pct(sS / sP) + " личного плана", p: "Остальное уходит на свои кафе, кофе и мелочи." });
       }
     }
-    if (ctx.toLog >= 3) improve.push({ id: "tolog", ic: "⇄", rank: 15, h: ctx.toLog + " " + plural(ctx.toLog, "общая трата", "общие траты", "общих трат") + " не в личном плане", p: "Внеси их, чтобы план был полным.", act: "tolog", actLabel: "Открыть траты" });
+    if (ctx.toLog >= 3) improve.push({ id: "tolog", ic: "⇄", rank: 15, h: "Общих трат больше, чем в личном плане", p: ctx.toLog + " " + plural(ctx.toLog, "категория", "категории", "категорий") + ". Допиши недостающее, чтобы план был полным.", act: "tolog", actLabel: "Открыть траты" });
 
     return finish(good, improve, info, { period: period, plan: t.plan, neutral: inc > 0 ? { id: "neutral", ic: "·", rank: 99, h: cap1(period) + ": доходы " + eur(inc) + ", расходы " + eur(spend), p: "Ничего особенного — просто цифры для ориентира." } : null,
       fallbackNext: function () {
@@ -317,7 +317,7 @@
     var py0 = payers(expenses, y, n, ctx.toEur), all = tot(cur);
     if (py0.all > 0) info.push({ id: "payer", ic: "⇄", rank: 30, h: "Кто платил: ты " + pct(py0.me / py0.all) + ", " + partner + " " + pct(py0.them / py0.all), p: cap1(py0.label) + ". Это кто оплачивал, а не чья доля больше: доли делятся при вводе, разницу показывает баланс." });
     if (prevAll.length) info.push({ id: "prevyear", ic: "·", rank: 31, h: "Общие траты " + py + ": " + eur(tot(prevAll)), p: "В среднем " + eur(tot(prevAll) / 12) + " в месяц." });
-    if (ctx.toLog >= 3) improve.push({ id: "tolog", ic: "⇄", rank: 6, h: ctx.toLog + " " + plural(ctx.toLog, "общая трата", "общие траты", "общих трат") + " не в личном плане", p: "Внеси их в свой план одной кнопкой.", act: "tolog", actLabel: "В личный план" });
+    if (ctx.toLog >= 3) improve.push({ id: "tolog", ic: "⇄", rank: 6, h: "Общих трат больше, чем в личном плане", p: ctx.toLog + " " + plural(ctx.toLog, "категория", "категории", "категорий") + ". Недостающее можно довписать одной кнопкой.", act: "tolog", actLabel: "В личный план" });
     return finish(good, improve, info, { period: "за " + n + " " + plural(n, "месяц", "месяца", "месяцев") + " " + y, neutral: all > 0 ? { id: "neutral", ic: "·", rank: 99, h: "Общие траты " + y + ": " + eur(tot(spendOf(y, 12))), p: "Пока без заметных перемен." } : null,
       fallbackNext: function () { return "Рассчитывайтесь раз в месяц — так баланс всегда понятен обеим."; } });
   }
