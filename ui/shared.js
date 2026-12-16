@@ -189,7 +189,8 @@
   function tlDetail(x, ty, tm) {
     var set = state.settings, now = tm === tlNowM(), exps = tlExps(x, ty, tm).sort(function (a, b) { return b.share - a.share; }), one = x.cats.length === 1;
     var html = tpl("<h2>{c}, {m}</h2><p class='q-lead'>{v}, {p}{now}</p>", { c: x.c, m: E.MONTHS[tm], v: eurX(x.share), p: tlPlanT(x), now: now ? ". Месяц ещё идёт" : "" });
-    if (x.out) html += tpl("<p class='q-lead'>Учтено отдельно: {v}</p>", { v: eurX(x.out) });
+    // только когда объясняет разницу: потрачено больше плана, а довписывать нечего или меньше
+    if (x.out && x.share - x.plan >= 50) html += tpl("<p class='q-lead'>Учтено отдельно: {v}</p>", { v: eurX(x.out) });
     html += tpl("<div class='q-act'>{!a}{!b}<button type='button' class='q-l' data-skip='{on}'>{s}</button></div>", {
       a: x.sort && !x.skip ? "<a class='q-b' href='#other'>Разобрать</a>" : "",
       b: !x.skip && x.gap >= 500 ? tpl("<button type='button' class='{c}' data-fill='{k}'>Довписать {v}</button>", { c: x.sort ? "q-l" : "q-b", k: x.key, v: eurX(x.gap) }) : "",
