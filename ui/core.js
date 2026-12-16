@@ -313,10 +313,19 @@ function loadShared() {
       if (!loadShared.subscribed) {
         loadShared.subscribed = true;
         var t = null;
-        Store.subscribeShared(sp.space.id, function () { clearTimeout(t); t = setTimeout(function () { loadShared().then(function () { if (/shared|insights|other|tolog/.test(location.hash) && !$modal.open) render(); scheduleSheetPush(); }); }, 400); });
+        Store.subscribeShared(sp.space.id, function () { clearTimeout(t); t = setTimeout(function () { loadShared().then(function () { if (/shared|insights|other|tolog/.test(location.hash) && !$modal.open) renderQuiet(); scheduleSheetPush(); }); }, 400); });
       }
     });
   });
+}
+// перерисовать после обновления из облака, не сбивая человека: прокрутка и раскрытые строки остаются, пока вписывают — не трогаем
+function renderQuiet() {
+  var a = document.activeElement; if (a && $main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
+  var key = function (d) { var s = d.querySelector("summary"); return s ? s.textContent : ""; };
+  var y = window.scrollY, open = Array.prototype.map.call($main.querySelectorAll("details[open]"), key);
+  render();
+  $main.querySelectorAll("details").forEach(function (d) { if (!d.open && open.indexOf(key(d)) >= 0) d.open = true; });
+  window.scrollTo(0, y);
 }
 function sharedForCalc() { return sh ? { expenses: sh.expenses, learned: sh.learned } : { expenses: [], learned: {} }; }
 // запомнить категорию для описания (у вас обеих): в базу уходит одна запись, а не весь словарь — правки партнёра не затираются
@@ -393,7 +402,7 @@ var GROUP_TITLE = { plan: "План", us: "Мы", analysis: "Анализ" };
 var ROUTE_TITLE = { log: "История записей", home: "Главная", year: "План", recurring: "Регулярные", recon: "Сверка", cash: "Наличка", us: "Мы", shared: "Мы", tolog: "Общие в плане", other: "Прочее", insights: "Анализ", months: "Анализ", analysis: "Анализ", settings: "Настройки", help: "Справка" };
 var BACK_DEFAULT = { log: "year", cash: "home", settings: "home", help: "settings", week: "year", tolog: "shared", other: "shared" }; // у Сверки своя ссылка в шапке
 // откуда можно вернуться «назад»; из остальных мест — в раздел, где экран живёт (раньше из Налички вело в «Прочее»)
-var BACK_OK = { log: ["home", "year"], cash: ["home", "recon"], help: ["home", "settings"], tolog: ["shared", "home", "insights", "recon"], other: ["shared", "year", "insights"], recon: ["home", "year", "insights"], settings: ["home"] };
+var BACK_OK = { log: ["home", "year"], cash: ["home", "recon"], help: ["home", "settings"], tolog: ["shared", "home", "insights", "recon"], other: ["shared", "year", "insights", "tolog"], recon: ["home", "year", "insights"], settings: ["home"] };
 function backHref(route, dflt) {
   dflt = dflt || BACK_DEFAULT[route];
   if (!dflt) return null;
@@ -405,7 +414,12 @@ function afterRender(route) {
   var g = routeGroup(route), tabs = SUBTABS[g];
   $main.classList.toggle("in-sec", !!tabs && route !== "week" && route !== "log");
   var href = backHref(route);
-  if (href && !(route === "settings" && (ui.setSec || $main.querySelector(".set-g")))) $main.insertAdjacentHTML("afterbegin", tpl("<a class='back-link' href='{0}'>‹ {1}</a>", href));
+  // открыта категория на экране «Общие траты в личном плане» (телефон): назад — к списку месяца
+  if (route === "tolog" && ui.tlOpen) {
+    $main.insertAdjacentHTML("afterbegin", "<button type='button' class='back-link q-back'>‹ Общие траты в личном плане</button>");
+    $main.querySelector(".q-back").onclick = function () { history.back(); };
+  }
+  else if (href && !(route === "settings" && (ui.setSec || $main.querySelector(".set-g")))) $main.insertAdjacentHTML("afterbegin", tpl("<a class='back-link' href='{0}'>‹ {1}</a>", href));
   if (!tabs || route === "week" || route === "log" || route === "tolog" || route === "other") { $main.classList.remove("in-sec"); return; }
   // год: чипы старых экранов прячем, вместо них — список справа от заголовка
   var firstY = $main.querySelector(".chips [data-year], .chips [data-uy]"), chips = firstY ? Array.prototype.slice.call(firstY.parentNode.querySelectorAll("[data-year], [data-uy]")) : [], ysel = "";
