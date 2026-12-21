@@ -138,6 +138,14 @@
   function capF(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function kLbl(c) { var v = Math.abs(c) / 100000; return (c < 0 ? "−" : "") + (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10).replace(".", ",")) + "k"; }
   function andList(a) { return a.length > 1 ? a.slice(0, -1).join(", ") + " и " + a[a.length - 1] : a[0] || ""; }
+  // Когда это было, без перечня всех месяцев (21 дек): «каждый месяц», «с марта по июнь», «в мае и июле» (до трёх), «7 месяцев из 11».
+  // list — номера месяцев по возрастанию, all — сколько месяцев сравнивали
+  function monthsSay(list, all) {
+    var n = list.length;
+    if (n > 3 && n === all) return "каждый месяц";
+    if (n > 2 && list[n - 1] - list[0] === n - 1) return "с " + E.MONTHS_GEN[list[0]] + " по " + E.MONTHS[list[n - 1]];
+    return n <= 3 ? "в " + andList(list.map(MPREP)) : n + " " + plural(n, "месяц", "месяца", "месяцев") + " из " + all;
+  }
   // столбик со скруглённым дальним концом (база — ось, конец — вверх или вниз)
   function barP(x, w, base, end, r) {
     var h = Math.abs(end - base); if (h < 0.6) return "";
@@ -168,6 +176,9 @@
     return "<svg class='an-ring' viewBox='0 0 240 240' aria-hidden='true'>" + g + "</svg>"; // esc-ok: SVG из чисел и констант
   }
 
+  // Расходы больше доходов — это ещё не нехватка: налоги за прошлый год, отпуск платятся из денег с прошлых месяцев.
+  // Слово «не хватит» здесь не писать (21 дек). true — «в обращении» весь месяц не уходит в минус, значит, разницу есть чем покрыть.
+  function monthCovered(y, m) { return Math.min.apply(null, E.compute(state, y).base.slice(m * 5, m * 5 + 5)) >= 0; }
   // остаток по месяцам: доходы − расходы; план заштрихован; выбранный месяц обведён, его цифры — под графиком
   function residualHtml(y, ms, sel) {
     fitCol(6);
@@ -178,7 +189,7 @@
     var g = hatchDef("anHtR") + "<line x1='0' x2='" + AW + "' y1='" + f1(zero) + "' y2='" + f1(zero) + "' class='an-zero'/>"; // esc-ok: SVG из чисел, констант и esc()
     nets.forEach(function (v, i) {
       var x = i * slot + (slot - bw) / 2, plan = st[i] !== "fact";
-      var tt = v === null ? "" : capF(E.MONTHS[i]) + (plan ? ": останется " : ": осталось ") + eur(rnd(v));
+      var tt = v === null ? "" : capF(E.MONTHS[i]) + (v < 0 ? ": расходы больше доходов на " : plan ? ": останется " : ": осталось ") + eur(rnd(Math.abs(v)));
       var end = v === null ? zero : zero - v * k, p = v === null ? "" : barP(x, bw, zero, end, 4);
       g += "<g class='an-hit' data-anm='" + i + "'><title>" + esc(tt) + "</title><rect x='" + f1(i * slot) + "' y='0' width='" + f1(slot) + "' height='160' fill='transparent'/>" + // esc-ok: SVG из чисел, констант и esc()
         (p ? "<path d='" + p + "' class='" + (v < 0 ? "an-neg" : "an-pos") + "'/>" + (plan ? "<path d='" + p + "' fill='url(#anHtR)'/>" : "") : "") + // esc-ok: SVG из чисел, констант и esc()
@@ -187,8 +198,9 @@
       g += axT(i * slot + slot / 2, 174, E.MONTHS[i].charAt(0), "middle", i === sel);
     });
     var m = ms[sel], v = nets[sel], planSel = st[sel] !== "fact";
-    var tip = v === null ? "" : tpl("<div class='an-tip'><b>{mn}:</b> {a} {i}, {b} {o}, {lbl} <b class='num'>{n}</b></div>", {
-      mn: capF(E.MONTHS[sel]), a: planSel ? "придёт" : "пришло", b: planSel ? "уйдёт" : "ушло", i: eur(rnd(m.income)), o: eur(rnd(m.total)), lbl: v < 0 ? (planSel ? "не хватит" : "не хватило") : planSel ? "останется" : "осталось", n: eur(rnd(Math.abs(v))) });
+    var tip = v === null ? "" : tpl("<div class='an-tip'><b>{mn}:</b> {a} {i}, {b} {o}, {lbl} <b class='num'>{n}</b>{after}</div>", {
+      mn: capF(E.MONTHS[sel]), a: planSel ? "придёт" : "пришло", b: planSel ? "уйдёт" : "ушло", i: eur(rnd(m.income)), o: eur(rnd(m.total)), lbl: v < 0 ? "это больше на" : planSel ? "останется" : "осталось", n: eur(rnd(Math.abs(v))),
+      after: v < 0 && monthCovered(y, sel) ? ". Разницу " + (planSel ? "покроют" : "покрыли") + " деньги с\u00a0прошлых месяцев." : "" });
     return "<svg viewBox='0 0 " + AW + " 178' width='100%' height='" + Math.round(178 * AK) + "' role='img' aria-label='Остаток по месяцам'>" + g + "</svg>" + tip; // esc-ok: SVG из чисел, констант и esc()
   }
 
@@ -414,7 +426,7 @@
     var cv = bases.length > 2 ? Math.sqrt(bases.reduce(function (s2, v) { return s2 + (v - avgB) * (v - avgB); }, 0) / bases.length) / (avgB || 1) : 1;
     var pers = ms.map(function (m) { return m.periodic || 0; }), pSorted = pers.slice().sort(function (p, q) { return p - q; }), pMed = pSorted[6];
     var pPeaks = pers.map(function (v, i) { return v > pMed * 1.6 && v > 30000 ? i : -1; }).filter(function (i) { return i >= 0; }).slice(0, 3);
-    var bNote = (cv < 0.12 ? "Базовые почти не меняются. " : "") + (pPeaks.length ? "Периодических больше всего в " + andList(pPeaks.map(MPREP)) + "." : "");
+    var bNote = (cv < 0.12 ? "Базовые почти не меняются. " : "") + (pPeaks.length ? "Периодических больше всего " + monthsSay(pPeaks, 12) + "." : "");
     var chB = tpl("<div class='an-sh'>{!svg}<div class='an-lg'><span><i class='an-pos-b'></i>базовые</span><span><i class='an-s2-b'></i>периодические</span><span><i class='an-ink-b'></i>подписки</span></div></div>", { svg: blocksSvg(y, ms) });
     var ch3 = tpl("<div class='an-sh an-sh-cats'>{!cats}</div>", { cats: g("cats") });
     if (!yoyH) strH = strH.replace(/<h3>[^<]*<\/h3>/, "");
@@ -445,7 +457,8 @@
       if (peaks.length) {
         var lastPk = ad.list.indexOf(peaks[peaks.length - 1]), extra = peaks.reduce(function (s2, o) { return s2 + o.v - ad.med; }, 0);
         var per = Math.ceil(extra / Math.max(1, lastPk) / 1000) * 10;
-        lead5 = capF(andList(peaks.map(function (o) { return E.MONTHS[o.m]; }))) + (peaks.length === 1 ? " — дорогой месяц" : " — дорогие месяцы") + ". Если откладывать с " + E.MONTHS_GEN[ad.list[0].m] + " по " + E.fmt(per * 100, { whole: true }) + "\u00a0€ в\u00a0месяц, " + (peaks.length === 1 ? "он пройдёт" : "они пройдут") + " спокойно.";
+        var top5 = peaks.reduce(function (p, o) { return o.v > p.v ? o : p; });
+        lead5 = (peaks.length > 3 ? "Дорогих месяцев впереди\u00a0— " + peaks.length + ", самый дорогой\u00a0— " + E.MONTHS[top5.m] : capF(andList(peaks.map(function (o) { return E.MONTHS[o.m]; }))) + (peaks.length === 1 ? " — дорогой месяц" : " — дорогие месяцы")) + ". Если откладывать с " + E.MONTHS_GEN[ad.list[0].m] + " по " + E.fmt(per * 100, { whole: true }) + "\u00a0€ в\u00a0месяц, " + (peaks.length === 1 ? "он пройдёт" : "они пройдут") + " спокойно.";
       } else lead5 = "Дорогих месяцев в ближайший год нет.";
       ch5 = tpl("<div class='an-sh'>{!svg}<p class='an-note'>Расходы на год вперёд. Пунктир — обычный месяц: {m}.</p></div>", { svg: aheadSvg(ad), m: eur(rnd(ad.med)) });
     }
@@ -524,7 +537,7 @@
       return tpl("<button type='button' class='it-row' data-itw='{w}'><span><b>{n}</b><small>обычно {a}</small></span><span class='num'>{v}</span><span class='arr' aria-hidden='true'>›</span></button>", { w: x.w, n: capF(x.c.name), a: eur(rnd(x.avg)), v: eur(rnd(x.v)) });
     }).join("");
     return tpl("<div class='it-n3'>{!c}</div>{!cap}{!top}", {
-      c: cell(past ? "Пришло" : "Придёт", eur(rnd(nb.income))) + cell(past ? "Ушло" : "Уйдёт", eur(rnd(nb.total))) + cell(nb.net < 0 ? (past ? "Не хватило" : "Не хватит") : past ? "Осталось" : "Останется", eur(rnd(Math.abs(nb.net)))),
+      c: cell(past ? "Пришло" : "Придёт", eur(rnd(nb.income))) + cell(past ? "Ушло" : "Уйдёт", eur(rnd(nb.total))) + cell(nb.net < 0 ? "Больше на" : past ? "Осталось" : "Останется", eur(rnd(Math.abs(nb.net)))),
       cap: nb.cap === null || nb.cap === undefined ? "" : tpl("<div class='it-cap'><span>Капитал на конец месяца{!d}</span><b class='num'>{v}</b></div>", { v: eur(rnd(nb.cap)),
         d: nb.dcap === null ? "" : tpl("<small>{t}</small>", { t: Math.abs(nb.dcap) < 100 ? "не изменился" : (nb.dcap > 0 ? (past ? "вырос на " : "вырастет на ") : past ? "уменьшился на " : "уменьшится на ") + eur(rnd(Math.abs(nb.dcap))) }) }),
       top: rowsH ? tpl("<p class='an-sub'>Больше обычного</p>{!r}", { r: rowsH }) : "" });
@@ -674,6 +687,6 @@
       if (/^(analysis|insights|shared|ustotals|us)/.test(h)) render();
     }, 250);
   });
-  window.AnV4 = { ringSvg: ringSvg, bindTips: bindTips, AW: AW, fit: fitTwo, bwOf: function (slot, d) { return bwOf(slot, d); }, f1: f1, barP: barP, axT: axT, kLbl: kLbl, hatchDef: hatchDef, capF: capF, andList: andList, MPREP: MPREP, meterHtml: meterHtml };
+  window.AnV4 = { ringSvg: ringSvg, bindTips: bindTips, AW: AW, fit: fitTwo, bwOf: function (slot, d) { return bwOf(slot, d); }, f1: f1, barP: barP, axT: axT, kLbl: kLbl, hatchDef: hatchDef, capF: capF, andList: andList, monthsSay: monthsSay, MPREP: MPREP, meterHtml: meterHtml };
   window.MonthSum = { html: monthHtml, bind: bindMonth };
 })();

@@ -365,7 +365,7 @@
     var capAll = (capMe || 0) + (capThem || 0), pMe = both && capAll > 0 ? Math.max(0, Math.min(100, Math.round((capMe || 0) / capAll * 100))) : 100;
     var capArr = mine.months.map(function (m, k) { var b = both ? theirs.months[k].cap : 0; return m.cap === null || m.cap === undefined ? null : m.cap + (b || 0); });
     var lastF = -1; for (i = 0; i < 12; i++) if (monthStatus(y, i) === "fact" && capArr[i] !== null) lastF = i;
-    var dips = [], upsA = []; for (i = 1; i <= lastF; i++) if (capArr[i] !== null && capArr[i - 1] !== null) { if (capArr[i] < capArr[i - 1]) dips.push(i); else if (capArr[i] > capArr[i - 1]) upsA.push({ i: i, d: capArr[i] - capArr[i - 1] }); }
+    var dips = [], upsA = [], capCmp = 0; for (i = 1; i <= lastF; i++) if (capArr[i] !== null && capArr[i - 1] !== null) { capCmp++; if (capArr[i] < capArr[i - 1]) dips.push(i); else if (capArr[i] > capArr[i - 1]) upsA.push({ i: i, d: capArr[i] - capArr[i - 1] }); }
     // заметный рост: до трёх самых больших приростов
     var upMed = upsA.map(function (u) { return u.d; }).sort(function (a, b) { return a - b; })[upsA.length >> 1] || 0;
     var rises = upsA.filter(function (u) { return u.d >= upMed * 1.5; }).sort(function (a, b) { return b.d - a.d; }).slice(0, 3).map(function (u) { return u.i; }).sort(function (a, b) { return a - b; });
@@ -386,7 +386,7 @@
     }
     var inc = tot("income"), out = tot("total"), savedT = inc - out;
     var sharedY = 0; spendEx.forEach(function (e) { if (e.date.slice(0, 4) === y) sharedY += toE(e); });
-    var capNoteTxt = (rises.length ? "Сильнее всего рос в " + V.andList(rises.map(V.MPREP)) + ". " : "") + (dips.length ? "Проседал в " + V.andList(dips.map(V.MPREP)) + ". " : "");
+    var capNoteTxt = (rises.length ? "Сильнее всего рос " + V.monthsSay(rises, capCmp) + ". " : "") + (dips.length ? "Снижался " + V.monthsSay(dips, capCmp) + ". " : "");
     var b1 = tpl("<small class='muted'>{t}</small>{!sum}<p class='small muted ut-when'>на {w}{n}</p>{!bar}", {
       t: both ? "Капитал вместе" : "Капитал", sum: capMe === null ? "—" : big(rnd(capAll)), w: capWhen, n: capNote,
       bar: both ? tpl("<div class='ut-bar'><i style='width:{a}%'></i><i style='width:{b}%'></i></div><div class='ut-leg'><span><b class='d1'>●</b> {me} {cm}</span><span><b class='d2'>●</b> {p} {cp}</span></div>", {
