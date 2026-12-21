@@ -514,10 +514,19 @@
         var src = srcOf(a), tv = typed ? typed["recForm:" + a.id] : undefined;
         // хвост формулы после числа из источника: при новом открытии число обновляется, свои долги остаются
         var tsv = typed ? typed["srcv:recForm:" + a.id] : undefined, rest = null;
-        if (src && typed) rest = tv !== undefined && tsv ? srcRest(src.kind, tv, typeof tsv === "string" ? tsv : tv) : null;
-        else if (src && e && e.src === src.kind) rest = srcRest(src.kind, numShow(e.expr), e.srcCents !== undefined ? centsStr(e.srcCents) : numShow(e.expr));
-        var synced = rest !== null;
-        var srcAttr = src ? tpl(" data-src='{k}' data-srcto='{to}'{!sv}", { k: src.kind, to: src.to || "", sv: synced ? tpl(" data-srcv='{v}'", { v: centsStr(src.cents) }) : "" }) : "";
+        // число, вписанное раньше, правят только записи до конца этой недели: понедельничные траты его не меняют (21 дек)
+        var fo = null;
+        if (src && typed && tv !== undefined && tsv) {
+          var tn = typeof tsv === "string" ? tsv : tv;
+          rest = srcRest(src.kind, tv, tn);
+          if (rest !== null) fo = rs.follow(src.kind, Object.assign({ to: src.to }, typed["srcm:recForm:" + a.id], { cents: E.exprCents(tn) }));
+        } else if (src && !typed && e && e.src === src.kind) {
+          var em = rs.metaOf(e);
+          rest = srcRest(src.kind, numShow(e.expr), e.srcCents !== undefined ? centsStr(e.srcCents) : numShow(e.expr));
+          if (rest !== null) { fo = rs.follow(src.kind, em); if (fo.cents === e.srcOk) fo.cents = em.cents; } // «Оставить как есть» — не подменяем
+        }
+        var synced = fo !== null;
+        var srcAttr = src ? tpl(" data-src='{k}'{!sv}", { k: src.kind, sv: synced ? tpl(" data-srcv='{v}' data-srcto='{to}' data-srcat='{at}' data-srcbase='{b}'", { v: centsStr(fo.cents), to: fo.to, at: fo.at || "", b: fo.base }) : "" }) : "";
         // R02: «было 3 570» — кнопка «вписать как было». Значение видно в поле, подтверждает сама кнопкой «Дальше»
         var wasBtn = lkT && active && a.kind !== "info" && !RO() ? tpl("<button type='button' class='linkish rc-was' data-wasfill='{id}' data-v='{v}' aria-label='Вписать как было: {t}'>было {t}</button>", { id: a.id, v: String(lk / 100).replace(".", ","), t: lkT }) : "";
         if (wasBtn) sub = acur ? " · в " + acur + ", по курсу" : "";
@@ -525,7 +534,7 @@
           "<span class='rc-inp'><span class='rc-ops'><button type='button' class='rc-sign' data-op='-' aria-label='Вставить «−» в сумму'{!dis}>−</button><button type='button' class='rc-sign' data-op='+' aria-label='Вставить «+» в сумму'{!dis}>+</button></span>" +
           "<input id='rf_{id}' type='text' inputmode='decimal' name='{id}' value='{v}' placeholder=''{!dis}{!srcAttr}></span></div>", {
             info: a.kind === "info" ? " info" : "", id: a.id, n: a.name.replace(/\s*\((?:NET|в ФАКТ)[^)]*\)/i, ""), cur: acur && a.name.indexOf(acur) < 0 ? "\u00a0" + acur : "", sub: sub, dis: dis, srcAttr: srcAttr,
-            v: synced ? centsStr(src.cents) + rest : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
+            v: synced ? centsStr(fo.cents) + rest : typed && typed["recForm:" + a.id] !== undefined ? typed["recForm:" + a.id] : typed && typed["recInfo:" + a.id] !== undefined ? typed["recInfo:" + a.id] : e ? numShow(e.expr) : "",
             was: wasBtn,
             cash: isCash ? tpl("{!sep}<button type='button' class='linkish' data-cashfill='{id}'>в «Наличке» {sum}</button>", { sep: sub || wasBtn ? " · " : "", id: a.id, sum: E.fmt(Cash.cashEurTotal(), { dec: 0 }) }) :
               debt ? tpl("{!sep}<button type='button' class='linkish' data-debtfill='{id}' data-v='{v}' aria-label='{al}'>«Общие»{on} {sum}</button>{miss}", { sep: sub || wasBtn ? " · " : "", id: a.id, v: centsStr(debt.cents), on: debtOn,
@@ -551,7 +560,7 @@
 
     // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось — предлагаем обновить (23 ноя)
     // долг «на сегодня» растёт с каждой новой общей тратой — после «Завершить» не дёргаем, только пока черновик (7 дек)
-    // Долг сравниваем на ту же дату, на какую он вписан (srcTo): траты после неё — уже следующая сверка, не «поменялось» (7 дек)
+    // «Поменялось» — только записи с датой внутри этой недели; траты после неё — уже следующая сверка (7 и 21 дек, см. follow)
     var drift = hasRec ? reconDrift(y, w) : [];
     function driftCard() {
       if (!drift.length) return "";
@@ -635,6 +644,7 @@
         var ne = { expr: x.expr, cents: E.exprCents(x.expr), src: rec[x.a.id].src };
         if (x.kind === "debt") { ne.srcCents = x.now; ne.srcTo = x.srcTo; } // долг: меняется только первое число, свои долги в хвосте остаются
         else { ne.srcTo = x.srcTo; if (x.srcAt) ne.srcAt = x.srcAt; }
+        ne.srcBase = x.srcBase;
         ry.recon[w][x.a.id] = ne;
       });
       ui.recStep = 2; changed(false, "Остатки обновлены");
@@ -663,12 +673,18 @@
         $main.querySelector("#recResult").innerHTML = nums(f, calc, dd) + prog + (err ? tpl("<div class='alert'>Ошибка в формуле — {e}</div>", { e: err }) : "");
       };
       // всё введённое сразу уходит в черновик: ушла в «Общие» посмотреть долги, вернулась — цифры на месте
+      // на какую дату и при какой сумме на конец недели вписано — по этому потом видно, что поменялось именно в этой неделе
+      var srcMeta = function (i) { return { to: i.dataset.srcto, at: Number(i.dataset.srcat) || undefined, base: Number(i.dataset.srcbase) }; };
+      var markSrc = function (i, to) {
+        var at = i.dataset.src === "cash" ? Date.now() : "", m = rs.follow(i.dataset.src, { cents: 0, to: to, at: at });
+        i.dataset.srcv = i.value; i.dataset.srcto = to; i.dataset.srcat = at; i.dataset.srcbase = m.base;
+      };
       var keepTyped = function () {
         var t = {};
         $main.querySelectorAll("#recForm input, #recInfo input, #savForm input").forEach(function (i) {
           if (!i.value.trim() || i.disabled) return;
           t[i.form.id + ":" + i.name] = i.value;
-          if (srcRest(i.dataset.src, i.value, i.dataset.srcv) !== null) t["srcv:" + i.form.id + ":" + i.name] = i.dataset.srcv; // вписано из «Налички» / «Общих» (долг — можно с хвостом формулы)
+          if (srcRest(i.dataset.src, i.value, i.dataset.srcv) !== null) { t["srcv:" + i.form.id + ":" + i.name] = i.dataset.srcv; t["srcm:" + i.form.id + ":" + i.name] = srcMeta(i); } // вписано из «Налички» / «Общих» (долг — можно с хвостом формулы)
         });
         if (!inDraft()) { if (!Object.keys(t).length) return; startDraft(y, w); }
         myState.recDraft.typed = t; save();
@@ -686,9 +702,9 @@
         };
       });
       $main.querySelectorAll("[data-wasfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.wasfill + "]"); i.value = b.dataset.v; liveResult(); keepTyped(); i.focus(); }; });
-      $main.querySelectorAll("[data-cashfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.cashfill + "]"); i.value = centsStr(Cash.cashEurTotal()); i.dataset.srcv = i.value; i.dataset.srcto = E.todayISO(); liveResult(); keepTyped(); }; });
+      $main.querySelectorAll("[data-cashfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.cashfill + "]"); i.value = centsStr(Cash.cashEurTotal()); if (i.dataset.src) markSrc(i, E.todayISO()); liveResult(); keepTyped(); }; });
       // долг из «Общих» — в поле; свои долги (кто-то ещё) дописываются формулой: 120+300
-      $main.querySelectorAll("[data-debtfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.debtfill + "]"); i.value = b.dataset.v; i.dataset.srcv = i.value; i.dataset.srcto = debtTo; liveResult(); keepTyped(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* ок */ } }; });
+      $main.querySelectorAll("[data-debtfill]").forEach(function (b) { b.onclick = function () { var i = $main.querySelector("#recForm [name=" + b.dataset.debtfill + "]"); i.value = b.dataset.v; if (i.dataset.src) markSrc(i, debtTo); liveResult(); keepTyped(); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* ок */ } }; });
       liveResult();
       $main.querySelector("#recNext").onclick = function () {
         var nr = {}, ns = {};
@@ -698,9 +714,10 @@
             if (!inp || !inp.value.trim()) return;
             nr[a.id] = { expr: inp.value.trim(), cents: E.exprCents(inp.value) };
             if (inp.dataset.src && srcRest(inp.dataset.src, inp.value, inp.dataset.srcv) !== null) { // следует за «Наличкой» / «Общими»
-              nr[a.id].src = inp.dataset.src;
-              if (inp.dataset.src === "debt") { nr[a.id].srcCents = E.exprCents(inp.dataset.srcv); nr[a.id].srcTo = inp.dataset.srcto || wk.to; }
-              else { nr[a.id].srcTo = inp.dataset.srcto || E.todayISO(); nr[a.id].srcAt = Date.now(); } // наличка: на дату и момент, когда вписана
+              var sm = srcMeta(inp);
+              nr[a.id].src = inp.dataset.src; nr[a.id].srcTo = sm.to; nr[a.id].srcBase = sm.base;
+              if (inp.dataset.src === "debt") nr[a.id].srcCents = E.exprCents(inp.dataset.srcv);
+              else if (sm.at) nr[a.id].srcAt = sm.at; // наличка: на дату и момент, когда вписана
             }
           });
           E.CAPITAL_ROWS.forEach(function (cr) {
@@ -790,28 +807,33 @@
       var rest = v.slice(sv.length);
       return /^\s*[-+−–]/.test(rest) ? rest : null; // «2022,145» — уже другое число
     }
-    return { wk: wk, weekFresh: weekFresh, debtTo: debtTo, debtOn: debtOn, srcOf: srcOf, centsStr: centsStr, srcRest: srcRest };
+    // Вписанное число + то, что с тех пор поменялось в записях ДО КОНЦА этой недели. Сверяем обычно в понедельник, и число — «на сегодня»,
+    // но траты понедельника уже из новой недели: сколько их ни вноси, прошлая сверка из-за них не меняется (21 дек).
+    // m: cents — вписано, to — на какую дату, at — в какой момент (наличка), base — сколько было на конец недели, когда вписывала
+    function follow(kind, m) {
+      var late = m.to > wk.to, cut = late ? wk.to : m.to, dd = kind === "debt" ? sharedDebt(cut) : null;
+      var tot = kind === "cash" ? Cash.cashEurTotal(cut, late ? undefined : m.at) || 0 : dd ? dd.cents : 0;
+      // старые сверки без base: внутри недели сравниваем с суммой на ту дату, а вписанное позже недели не трогаем — нечем отличить новую неделю
+      var cents = m.base !== undefined ? m.cents + tot - m.base : late ? m.cents : tot;
+      return { cents: cents, to: m.to, at: m.at, base: tot };
+    }
+    function metaOf(e) { return { cents: e.srcCents !== undefined ? e.srcCents : e.cents, to: e.srcTo || wk.to, at: e.srcAt, base: e.srcBase }; }
+    return { wk: wk, weekFresh: weekFresh, debtTo: debtTo, debtOn: debtOn, srcOf: srcOf, centsStr: centsStr, srcRest: srcRest, follow: follow, metaOf: metaOf };
   }
   // остаток вписан из «Налички» / «Общих», а там с тех пор поменялось: [{ a, kind, was, now, label, expr, srcTo, srcAt }]
   function reconDrift(y, w) {
     var rec = (state.years[y].recon || {})[w] || {};
     if (!Object.keys(rec).length) return [];
-    var rs = reconSrc(y, w), wk = rs.wk, srcOf = rs.srcOf, centsStr = rs.centsStr, srcRest = rs.srcRest;
+    var rs = reconSrc(y, w), srcOf = rs.srcOf, centsStr = rs.centsStr, srcRest = rs.srcRest;
     var accs = state.accounts.filter(function (a) { return !a.archived; }).sort(function (a, b) { return a.sort - b.sort; });
     return accs.map(function (a) {
       var e = rec[a.id], src = e && e.src ? srcOf(a) : null;
       if (!src || src.kind !== e.src) return null;
-      var to = e.srcTo || wk.to, on = to === E.todayISO() ? "" : " на " + dayGen(to);
-      // наличка — тоже на дату, когда вписана: трата уже в новой неделе — не «поменялось» (14 дек)
-      if (src.kind === "cash") {
-        var cn = Cash.cashEurTotal(to, e.srcAt);
-        if (cn === null || cn === e.cents || cn === e.srcOk) return null;
-        return { a: a, kind: "cash", was: e.cents, now: cn, label: "в «Наличке»" + on, expr: centsStr(cn), srcTo: to, srcAt: e.srcAt };
-      }
-      var dd = sharedDebt(to), now = dd ? dd.cents : 0, was = e.srcCents !== undefined ? e.srcCents : e.cents;
-      var rest = srcRest("debt", numShow(e.expr), centsStr(was));
-      if (now === was || now === e.srcOk || rest === null) return null;
-      return { a: a, kind: "debt", was: was, now: now, label: "из «Общих»" + on, expr: centsStr(now) + rest, srcTo: to };
+      var m = rs.metaOf(e), fo = rs.follow(src.kind, m), on = m.to === E.todayISO() ? "" : " на " + dayGen(m.to);
+      if (fo.cents === m.cents || fo.cents === e.srcOk) return null;
+      var rest = src.kind === "debt" ? srcRest("debt", numShow(e.expr), centsStr(m.cents)) : "";
+      if (rest === null) return null;
+      return { a: a, kind: src.kind, was: m.cents, now: fo.cents, label: (src.kind === "cash" ? "в «Наличке»" : "из «Общих»") + on, expr: centsStr(fo.cents) + rest, srcTo: m.to, srcAt: m.at, srcBase: fo.base };
     }).filter(Boolean);
   }
 
