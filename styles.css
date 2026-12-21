@@ -1333,7 +1333,7 @@ body.scrolled::before { box-shadow: 0 1px 0 var(--line); }
 .rs-ok h2 { margin: 0 0 4px; color: var(--accent); }
 .rs-ok p { margin: 0; }
 /* остаток из «Налички» / «Общих» поменялся после ввода (23 ноя) */
-.rs-drift { margin-top: 14px; border-left: 3px solid var(--accent); }
+.rs-drift { margin: 14px 0; border-left: 3px solid var(--accent); }
 .rs-drift h2 { margin: 0 0 4px; }
 .rs-drift p { margin: 0 0 6px; }
 .rs-drift-l { margin: 0 0 10px; padding-left: 18px; }
