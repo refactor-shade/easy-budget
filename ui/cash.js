@@ -69,7 +69,7 @@
     html += tpl("<div class='cash-g'><div><section class='card cash-top'><div class='ct-row'><div class='ct-tx'><span class='ct-lbl'>Всего наличными</span><span class='ct-sum num'>{t0}<span class='c'>{t1}</span></span>{!oth}</div></div>{!btn}<div class='pk-list'>{!tiles}{!add}</div></section>", {
       t0: tot[0], t1: tot[1],
       oth: other.length ? tpl("<span class='ct-oth'>и {o}</span>", { o: other.map(function (p) { return E.fmt(bal[p.id], { cur: pocketCur(p.id) }) + " в «" + p.name + "»"; }).join(", ") }) : "",
-      btn: ro ? "" : "<div class='ct-acts'><button type='button' class='btn primary' data-ck='spend'>Потратила</button>" + (pockets.length > 1 ? "<button type='button' class='btn' data-ck='move'>Переложила</button>" : "") + "<button type='button' class='btn' data-ck='in'>Сняла с карты</button></div>",
+      btn: ro ? "" : "<div class='ct-acts'><button type='button' class='btn primary' data-ck='spend'>Потратила</button>" + (pockets.length > 1 ? "<button type='button' class='btn' data-ck='move'>Переложила</button>" : "") + "<button type='button' class='btn' data-ck='in'>Сняла с карты</button><button type='button' class='btn' data-ck='out'>На карту</button></div>",
       tiles: pockets.map(function (p) {
         return tpl("<button type='button' class='pk-r' data-pk='{id}'{!dis}><span>{name}</span><b class='num'>{bal}</b>{!go}</button>", {
           id: p.id, dis: ro ? " disabled" : "", go: ro ? "" : "<span class='arr' aria-hidden='true'>›</span>", name: p.name, bal: E.fmt(bal[p.id] || 0, { cur: pocketCur(p.id) }) });
