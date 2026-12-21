@@ -2466,8 +2466,8 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 .ct-sum { font: 300 48px/1.05 var(--numf); letter-spacing: -.035em; white-space: nowrap; margin-top: 2px; font-variant-numeric: tabular-nums lining-nums; }
 .ct-sum .c { font-size: .5em; color: var(--muted); letter-spacing: 0; }
 .ct-oth { font-size: 14px; color: var(--ink-2); margin-top: 4px; }
-.ct-acts { display: flex; gap: 8px; margin-top: 16px; }
-.ct-acts .btn { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.ct-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ct-acts .btn { flex: 1 1 calc(50% - 4px); min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
 .cash-hist .arr { flex: none; color: var(--muted); font-size: 18px; }
 .cash-top .pk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; max-width: none; }
 .card.cash-wait { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 14px 20px; border: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
@@ -2495,7 +2495,7 @@ li.oth-r { display: flex; align-items: center; gap: 12px; padding: 12px 0; curso
 .cw-sheet .cash-np, .cw-sheet .cash-sc { padding: 0; margin: 0; }
 @media (min-width: 821px) {
   .cash-wrap, .card.cash-top, .card.cash-wait, .card.cash-hist, .cash-h2 { max-width: 820px; }
-  .ct-acts .btn { flex: 0 0 auto; padding: 0 20px; font-size: 15px; }
+  .ct-acts .btn { padding: 0 20px; font-size: 15px; }
 }
 @media (max-width: 380px) { .ct-sum { font-size: 40px; } .ct-acts { gap: 6px; } .ct-acts .btn { padding: 0 6px; font-size: 13.5px; } }
 /* «Поправить план» на компьютере: кнопки сеткой, а не столбиком на всю ширину */
@@ -2796,7 +2796,7 @@ button.an-lk { padding: 0; border: 0; background: none; cursor: pointer; }
 }
 .card.rg-cat { padding: 4px 4px 2px; }
 @media (max-width: 999px) { .it-g > div:first-child > .an-ch:first-child { margin-top: 4px; } .us-g > div:first-child > .an-ch:first-child { margin-top: 16px; } }
-@media (min-width: 1000px) and (max-width: 1239px) { .cash-g .ct-acts { gap: 6px; } .cash-g .ct-acts .btn { flex: 1 1 auto; padding: 0 8px; font-size: 13.5px; } }
+@media (min-width: 1000px) and (max-width: 1239px) { .cash-g .ct-acts { gap: 6px; } .cash-g .ct-acts .btn { padding: 0 8px; font-size: 13.5px; } }
 /* 15 дек: год — вровень с «Месяцы / Недели» */
 .plan-tools > .seg { margin: 0; }
 
